@@ -1,0 +1,28 @@
+# Model weights & adapters (large binary files)
+**/*.safetensors
+**/*.bin
+**/*.pt
+**/*.pth
+**/*.ckpt
+notebooks/models/
+
+# Logs
+logs/
+
+# Python cache
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+
+# Data (raw downloads)
+data/raw/
+data/processed/
+
+# Env
+.env
+*.egg-info/
+dist/
+build/
+
+# OS
+.DS_Store
