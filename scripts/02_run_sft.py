@@ -89,7 +89,7 @@ def main():
 
     # 5. DATA PIPELINE (FULL DATASET)
     if local_rank == 0:
-        print("Downloading and Formatting ENTIRE FinQA Dataset...")
+        print("Downloading and Formatting ENTIRE FinQA Dataset (train)...")
         
     raw_data = requests.get("https://raw.githubusercontent.com/czyssrs/FinQA/main/dataset/train.json").json()
     
