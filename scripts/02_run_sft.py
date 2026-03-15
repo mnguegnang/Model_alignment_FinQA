@@ -1,5 +1,6 @@
 # scripts/02_run_sft.py
 import os
+os.environ["TOKENIZERS_PARALLELISM"] = "false"  # to prevent conflict with num_proc
 import threading
 import time
 import yaml
@@ -54,12 +55,14 @@ def main():
     # 2. LOAD TOKENIZER
     tokenizer = AutoTokenizer.from_pretrained(config["model_name_or_path"])
     tokenizer.pad_token = tokenizer.eos_token
+    
+    # Set Llama-3 chat template (base model doesn't have one, only instruct models do)
     tokenizer.chat_template = (
         "{% for message in messages %}"
-        "{{ '<|start_header_id|>' + message['role'] + '<|end_header_id|>\n\n' + message['content'] + '<|eot_id|>' }}"
+        "{{ '<|start_header_id|>' + message['role'] + '<|end_header_id|>\\n\\n' + message['content'] + '<|eot_id|>' }}"
         "{% endfor %}"
         "{% if add_generation_prompt %}"
-        "{{ '<|start_header_id|>assistant<|end_header_id|>\n\n' }}"
+        "{{ '<|start_header_id|>assistant<|end_header_id|>\\n\\n' }}"
         "{% endif %}"
     )
 
@@ -69,7 +72,7 @@ def main():
     
     model = AutoModelForCausalLM.from_pretrained(
         config["model_name_or_path"],
-        torch_dtype=torch.bfloat16,
+        dtype=torch.bfloat16,
         device_map=device_mapping
     )
 
@@ -99,10 +102,21 @@ def main():
     hf_dataset = Dataset.from_list(structured_list)
 
     def apply_chatml_template(batch):
-        batch["text"] = tokenizer.apply_chat_template(batch["messages"], tokenize=False)
+        # batch["messages"] is a LIST of conversations (because batched=True)
+        # We need to apply the template to each conversation individually
+        batch["text"] = [
+            tokenizer.apply_chat_template(messages, tokenize=False)
+            for messages in batch["messages"]
+        ]
         return batch
 
-    train_dataset = hf_dataset.map(apply_chatml_template, desc="Applying Chat Template")
+    train_dataset = hf_dataset.map(
+        apply_chatml_template,
+        batched=True,                 # processes list of examples at once
+        batch_size=1000,              # 1000 examples per batch
+        num_proc=1,                   # Use 1 process to avoid tokenizer serialization issues
+        desc="Applying Chat Template"
+    )
 
     # 6. INITIALIZE SFT TRAINER
     training_args = SFTConfig(

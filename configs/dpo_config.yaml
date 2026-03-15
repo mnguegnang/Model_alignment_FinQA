@@ -1,0 +1,27 @@
+# configs/dpo_config.yaml
+
+# Model & Paths
+base_model_id: "meta-llama/Meta-Llama-3-8B"
+sft_adapter_path: "./models/sft_finqa_llama3_final"
+dataset_path: "./data/finqa_dpo_dataset_local_1800.jsonl"
+output_dir: "./models/dpo_finqa_llama3_aligned"
+final_output_dir: "./models/dpo_finqa_llama3_aligned_final"
+
+# 4-bit Quantization (BitsAndBytes)
+load_in_4bit: true
+bnb_4bit_quant_type: "nf4"
+bnb_4bit_compute_dtype: "bfloat16"
+bnb_4bit_use_double_quant: false
+
+# DPO Training Hyperparameters
+beta: 0.1                        # DPO regularisation — lower = closer to SFT init
+num_train_epochs: 1
+per_device_train_batch_size: 4   # Effective global batch = 4 * 3 GPUs * 4 accum = 48
+gradient_accumulation_steps: 4
+learning_rate: 5.0e-5
+optim: "paged_adamw_32bit"
+logging_steps: 10
+bf16: true                       # Native A100 Tensor Cores
+remove_unused_columns: false     # Required by DPOTrainer
+gradient_checkpointing: true     # Saves VRAM — essential under DDP
+ddp_find_unused_parameters: false  # Prevents DDP hang with LoRA

@@ -1,17 +1,17 @@
 ---
-base_model: meta-llama/Meta-Llama-3-8B
+base_model: HuggingFaceH4/zephyr-7b-beta
 library_name: transformers
 model_name: dpo_finqa_aligned
 tags:
 - generated_from_trainer
-- dpo
 - trl
+- dpo
 licence: license
 ---
 
 # Model Card for dpo_finqa_aligned
 
-This model is a fine-tuned version of [meta-llama/Meta-Llama-3-8B](https://huggingface.co/meta-llama/Meta-Llama-3-8B).
+This model is a fine-tuned version of [HuggingFaceH4/zephyr-7b-beta](https://huggingface.co/HuggingFaceH4/zephyr-7b-beta).
 It has been trained using [TRL](https://github.com/huggingface/trl).
 
 ## Quick start

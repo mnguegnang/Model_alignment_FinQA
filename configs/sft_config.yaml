@@ -1,25 +1,23 @@
-# SFT Training Configuration
-model_name_or_path: "meta-llama/Meta-Llama-3-8B"
+# configs/sft_config.yaml
 
-# LoRA hyperparameters
+model_name_or_path: "meta-llama/Meta-Llama-3-8B"
+output_dir: "./models/sft_finqa_llama3"
+
+# LoRA Arguments
+use_peft: true
 lora_r: 16
 lora_alpha: 32
-lora_target_modules:
-  - q_proj
-  - k_proj
-  - v_proj
-  - o_proj
 lora_dropout: 0.05
+lora_target_modules: ["q_proj", "v_proj", "k_proj", "o_proj"]
 
-# Training hyperparameters
-output_dir: "./models/sft_finqa_adapter"
-num_train_epochs: 3
-per_device_train_batch_size: 4
-gradient_accumulation_steps: 4
-learning_rate: 2e-4
+# Industrial Training Hyperparameters
+num_train_epochs: 3              # Train on the FULL dataset 3 times
+per_device_train_batch_size: 4   # 8 examples per GPU
+gradient_accumulation_steps: 4   # Effective batch size = 4 * 3 GPUs * 4 = 48
+learning_rate: 2.0e-4
 lr_scheduler_type: "cosine"
-warmup_ratio: 0.1
+warmup_ratio: 0.05               # Warmup for the first 5% of training
 logging_steps: 10
-save_strategy: "steps"
-bf16: true
-max_length: 1024
+save_strategy: "epoch"           # Save a checkpoint at the end of each epoch
+bf16: true                       # Native A100 Tensor Cores
+max_length: 2048                 # Maximum token length per training sample

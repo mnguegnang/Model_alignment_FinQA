@@ -2,6 +2,7 @@
 import torch
 
 
+
 # This function generates a triplet of (prompt, chosen response, rejected response) 
 # for financial math questions.
 def generate_single_triplet(model, tokenizer, device, is_math=True):
@@ -88,12 +89,8 @@ For the year ended December 31, 2020, total automotive revenue increased to \$31
         )
 
     try:
-        # Decode only the newly generated tokens (skip the input prompt tokens)
-        generated_ids = output[0][inputs['input_ids'].shape[1]:]
-        text = tokenizer.decode(generated_ids, skip_special_tokens=True)
-
         # Standardize tags
-        text = text.replace("[Prompt]", "[PROMPT]").replace("[Chosen]", "[CHOSEN]").replace("[Error_Planning]", "[ERROR_PLANNING]").replace("[Rejected]", "[REJECTED]")
+        text = output.replace("[Prompt]", "[PROMPT]").replace("[Chosen]", "[CHOSEN]").replace("[Error_Planning]", "[ERROR_PLANNING]").replace("[Rejected]", "[REJECTED]")
         
         # Extract sequentially
         parts = text.split("[PROMPT]")[1]

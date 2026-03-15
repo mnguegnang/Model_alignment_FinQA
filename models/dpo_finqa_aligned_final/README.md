@@ -1,9 +1,9 @@
 ---
-base_model: meta-llama/Meta-Llama-3-8B
+base_model: HuggingFaceH4/zephyr-7b-beta
 library_name: peft
 pipeline_tag: text-generation
 tags:
-- base_model:adapter:meta-llama/Meta-Llama-3-8B
+- base_model:adapter:HuggingFaceH4/zephyr-7b-beta
 - dpo
 - lora
 - transformers

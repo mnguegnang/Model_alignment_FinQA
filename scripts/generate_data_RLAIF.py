@@ -26,7 +26,9 @@ def generate_chunk_on_gpu(worker_args):
     
     # Force this process to only see and use its assigned GPU
     device = f"cuda:{gpu_id}"
-    model_id = "HuggingFaceH4/zephyr-7b-beta"
+    # We use zephyr-7b-beta as it is already aligned and fine-tuned for complex reasoning, 
+    # which makes it ideal for generating our preference data we need.
+    model_id = "HuggingFaceH4/zephyr-7b-beta" 
     
     print(f"[Worker {gpu_id}] Loading model in bfloat16 ...")
     tokenizer = AutoTokenizer.from_pretrained(model_id)
@@ -37,17 +39,6 @@ def generate_chunk_on_gpu(worker_args):
         dtype=torch.bfloat16, # Using 'dtype' instead of 'torch_dtype' to silence the deprecation warning
         device_map={"": device}     
     )
-    
-
-    #generator = pipeline(
-    #    "text-generation",
-     #   model=model,
-      #  tokenizer=tokenizer,
-        #max_new_tokens=1024,
-        #temperature=0.7,
-        #do_sample=True,
-       # return_full_text=False
-    #)
 
     # Set model to evaluation mode (good practice for inference)
     model.eval()
@@ -117,7 +108,7 @@ def main():
             
     # 4. Save the final payload
     if len(all_results) > 0:
-        df = pd.DataFrame(all_results)
+        df = pd.DataFrame(all_results) #update this later to save in data folder
         df.to_json(f"finqa_dpo_dataset_local_{NUM_SAMPLES}.jsonl", orient="records", lines=True)
         print(f"\n Successfully generated {len(df)} samples using {GPUS_AVAILABLE} GPUs!")
         print(f"Dataset saved to finqa_dpo_dataset_local_{NUM_SAMPLES}.jsonl")

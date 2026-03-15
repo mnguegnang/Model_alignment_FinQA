@@ -26,8 +26,8 @@
       "attributes": {}
     }
   },
-  "total_flos": 83607282892800.0,
-  "train_batch_size": 2,
+  "total_flos": 270327422582784.0,
+  "train_batch_size": 12,
   "trial_name": null,
   "trial_params": null
 }
