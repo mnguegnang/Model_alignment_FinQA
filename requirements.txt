@@ -1,0 +1,27 @@
+# Core ML stack (versions consistent with peft==0.18.1)
+torch>=2.4.0
+transformers>=4.46.0
+peft==0.18.1
+trl>=0.12.0
+accelerate>=1.0.0
+bitsandbytes>=0.44.0
+datasets>=3.0.0
+
+# HF Hub & data
+huggingface_hub>=0.26.0
+tokenizers>=0.20.0
+
+# Evaluation
+groq>=0.13.0
+
+# Utilities
+pyyaml>=6.0
+requests>=2.32.0
+pandas>=2.2.0
+matplotlib>=3.9.0
+tqdm>=4.66.0
+python-dotenv>=1.0.0
+
+# (Optional) For notebook exploration
+jupyter>=1.0.0
+ipywidgets>=8.0.0

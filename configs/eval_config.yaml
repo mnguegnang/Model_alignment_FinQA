@@ -1,0 +1,35 @@
+# configs/eval_config.yaml
+
+# ─── Judge ────────────────────────────────────────────────────────────────────
+judge_model: "llama-3.3-70b-versatile"    # Groq free tier — set GROQ_API_KEY in .env
+
+# ─── Test Set ─────────────────────────────────────────────────────────────────
+test_set_size: 100                          # number of FinQA test samples to evaluate
+test_split_url: "https://raw.githubusercontent.com/czyssrs/FinQA/main/dataset/test.json"
+
+# ─── Generation (inference on each model) ────────────────────────────────────
+max_new_tokens: 512
+temperature: 0.1                            # near-deterministic for reproducible eval
+
+# ─── Models ───────────────────────────────────────────────────────────────────
+models:
+  base:
+    name: "Base (Llama-3-8B)"
+    model_id: "meta-llama/Meta-Llama-3-8B"
+    adapter_path: null                      # no adapter — raw base model
+  sft:
+    name: "SFT"
+    model_id: "meta-llama/Meta-Llama-3-8B"
+    adapter_path: "./models/sft_finqa_llama3_final"
+  dpo:
+    name: "SFT+DPO"
+    model_id: "meta-llama/Meta-Llama-3-8B"
+    adapter_path: "./models/dpo_finqa_llama3_aligned_final"
+
+# ─── HF Hub ───────────────────────────────────────────────────────────────────
+# UPDATE: confirm your HF username matches — script auto-creates the repo
+hf_adapter_repo: "Gabin-Maxime/llama3-8b-finqa-dpo"
+
+# ─── Output ───────────────────────────────────────────────────────────────────
+merged_model_path: "./models/llama3-8b-finqa-dpo-merged"
+results_dir: "./results"
