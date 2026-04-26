@@ -11,10 +11,18 @@ echo "Starting Evaluation Job on Node: $HOSTNAME"
 echo "Allocated GPUs: $CUDA_VISIBLE_DEVICES"
 
 # UPDATE: set this to your project root on the cluster
-cd /home/nguegnang/Documents/Industrial_projects/FMAP-projet/model-alignment-finance
+cd ~/workspace/Model_alignment_FinQA
 
-source ~/miniconda3/bin/activate
-conda activate post-training
+source .venv/bin/activate
+#conda activate post-training
+
+# Redirect HF model downloads to the network volume (/workspace) to avoid
+# filling the 20GB container disk with the ~16GB Llama-3-8B weights.
+export HF_HOME=/workspace/.cache/huggingface
+export TRANSFORMERS_CACHE=/workspace/.cache/huggingface/hub
+
+# HuggingFace Hub requires HF_TOKEN; read it from .env (stored as HF_API_KEY)
+export HF_TOKEN=$(grep '^HF_API_KEY=' .env | cut -d'=' -f2)
 
 mkdir -p logs results
 

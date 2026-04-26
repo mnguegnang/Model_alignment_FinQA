@@ -6,6 +6,7 @@ sft_adapter_path: "./models/sft_finqa_llama3_final"
 dataset_path: "./data/finqa_dpo_dataset_local_1800.jsonl"
 output_dir: "./models/dpo_finqa_llama3_aligned"
 final_output_dir: "./models/dpo_finqa_llama3_aligned_final"
+hf_hub_repo: "G-Maxime-N/llama3-8b-finqa-dpo"
 
 # 4-bit Quantization (BitsAndBytes)
 load_in_4bit: true
@@ -16,8 +17,8 @@ bnb_4bit_use_double_quant: false
 # DPO Training Hyperparameters
 beta: 0.1                        # DPO regularisation — lower = closer to SFT init
 num_train_epochs: 1
-per_device_train_batch_size: 4   # Effective global batch = 4 * 3 GPUs * 4 accum = 48
-gradient_accumulation_steps: 4
+per_device_train_batch_size: 1   # 1 sample per GPU (was 4 × 3 GPUs; single RTX 4090)
+gradient_accumulation_steps: 48  # Effective batch size = 1 × 1 GPU × 48 = 48 (unchanged)
 learning_rate: 5.0e-5
 optim: "paged_adamw_32bit"
 logging_steps: 10

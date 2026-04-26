@@ -6,6 +6,9 @@
 **/*.ckpt
 notebooks/models/
 
+# Intermediate training checkpoints (only final adapters are kept)
+models/*/checkpoint-*/
+
 # Logs
 logs/
 

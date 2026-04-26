@@ -2,6 +2,7 @@
 
 model_name_or_path: "meta-llama/Meta-Llama-3-8B"
 output_dir: "./models/sft_finqa_llama3"
+hf_hub_repo: "G-Maxime-N/llama3-8b-finqa-sft"
 
 # LoRA Arguments
 use_peft: true
@@ -10,14 +11,16 @@ lora_alpha: 32
 lora_dropout: 0.05
 lora_target_modules: ["q_proj", "v_proj", "k_proj", "o_proj"]
 
-# Industrial Training Hyperparameters
+# Training Hyperparameters (single RTX 4090 — 24 GB VRAM)
 num_train_epochs: 3              # Train on the FULL dataset 3 times
-per_device_train_batch_size: 4   # 8 examples per GPU
-gradient_accumulation_steps: 4   # Effective batch size = 4 * 3 GPUs * 4 = 48
+per_device_train_batch_size: 1   # 1 sample per GPU (was 4 × 3 GPUs)
+gradient_accumulation_steps: 48  # Effective batch size = 1 × 1 GPU × 48 = 48 (unchanged)
 learning_rate: 2.0e-4
 lr_scheduler_type: "cosine"
 warmup_ratio: 0.05               # Warmup for the first 5% of training
 logging_steps: 10
 save_strategy: "epoch"           # Save a checkpoint at the end of each epoch
-bf16: true                       # Native A100 Tensor Cores
+bf16: true                       # RTX 4090 supports bfloat16
 max_length: 2048                 # Maximum token length per training sample
+gradient_checkpointing: true     # Recompute activations to save VRAM
+optim: "paged_adamw_32bit"       # Paged optimizer — keeps optimizer states off main VRAM

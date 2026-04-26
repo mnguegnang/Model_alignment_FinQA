@@ -4,8 +4,8 @@ library_name: transformers
 model_name: dpo_finqa_llama3_aligned
 tags:
 - generated_from_trainer
-- dpo
 - trl
+- dpo
 licence: license
 ---
 
@@ -35,10 +35,10 @@ This model was trained with DPO, a method introduced in [Direct Preference Optim
 
 ### Framework versions
 
-- TRL: 0.29.0
-- Transformers: 5.3.0
-- Pytorch: 2.10.0
-- Datasets: 4.6.1
+- TRL: 1.2.0
+- Transformers: 5.6.2
+- Pytorch: 2.6.0+cu124
+- Datasets: 4.8.4
 - Tokenizers: 0.22.2
 
 ## Citations

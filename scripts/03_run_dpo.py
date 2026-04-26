@@ -132,11 +132,42 @@ def main():
         print("Starting DPO Alignment Training (Distributed Data Parallel)...")
     dpo_trainer.train()
 
-    # 12. Save the final aligned model (Only Rank 0 should save to prevent file corruption)
+    # 12. Save the final aligned model — absolute path ensures save lands on /workspace
     if local_rank == 0:
-        dpo_trainer.model.save_pretrained(config["final_output_dir"])
-        tokenizer.save_pretrained(config["final_output_dir"])
-        print(f"DPO Alignment Complete! Model saved to {config['final_output_dir']}")
+        project_root = os.path.abspath(os.path.dirname(os.path.dirname(__file__)))
+        final_output_dir = os.path.join(project_root, "models", "dpo_finqa_llama3_aligned_final")
+
+        print(f"Saving final DPO adapter to: {final_output_dir}")
+        dpo_trainer.model.save_pretrained(final_output_dir)
+        tokenizer.save_pretrained(final_output_dir)
+
+        # Verify weights were actually written
+        weight_file = os.path.join(final_output_dir, "adapter_model.safetensors")
+        if os.path.isfile(weight_file):
+            size_mb = os.path.getsize(weight_file) / 1024 ** 2
+            print(f"adapter_model.safetensors saved ({size_mb:.1f} MB) — permanent on /workspace.")
+        else:
+            raise RuntimeError(f"Save verification FAILED: {weight_file} not found!")
+
+        # Push adapter to HF Hub as permanent off-pod backup
+        hf_token = os.environ.get("HF_TOKEN") or os.environ.get("HF_API_KEY")
+        hf_repo  = config.get("hf_hub_repo")
+        if hf_token and hf_repo:
+            print(f"Pushing DPO adapter to HF Hub: {hf_repo} ...")
+            from huggingface_hub import HfApi
+            api = HfApi(token=hf_token)
+            api.create_repo(repo_id=hf_repo, repo_type="model", exist_ok=True)
+            api.upload_folder(
+                folder_path=final_output_dir,
+                repo_id=hf_repo,
+                token=hf_token,
+                commit_message="Upload DPO LoRA adapter — llama3-8b-finqa-aligned",
+            )
+            print(f"Adapter live at: https://huggingface.co/{hf_repo}")
+        else:
+            print("HF_TOKEN or hf_hub_repo not set — skipping HF Hub push.")
+
+        print(f"DPO Alignment Complete! Model saved to {final_output_dir}")
 
 if __name__ == "__main__":
     main()

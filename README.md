@@ -40,7 +40,7 @@ graph LR
     A --> Stage1 --> F["SFT Adapter<br/>sft_finqa_llama3_final"]
     C --> D --> Stage3
     F --> Stage3 --> G["SFT+DPO Adapter<br/>dpo_finqa_llama3_aligned_final"]
-    G --> H["HF Hub<br/>Gabin-Maxime/llama3-8b-finqa-dpo"]
+    G --> H["HF Hub<br/>G-Maxime-N/llama3-8b-finqa-dpo"]
 ```
 
 ### Design Decisions
@@ -186,8 +186,8 @@ from transformers import AutoModelForCausalLM, AutoTokenizer
 from peft import PeftModel
 
 base = AutoModelForCausalLM.from_pretrained("meta-llama/Meta-Llama-3-8B")
-model = PeftModel.from_pretrained(base, "Gabin-Maxime/llama3-8b-finqa-dpo")
-tokenizer = AutoTokenizer.from_pretrained("Gabin-Maxime/llama3-8b-finqa-dpo")
+model = PeftModel.from_pretrained(base, "G-Maxime-N/llama3-8b-finqa-dpo")
+tokenizer = AutoTokenizer.from_pretrained("G-Maxime-N/llama3-8b-finqa-dpo")
 ```
 
 ---

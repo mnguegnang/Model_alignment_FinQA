@@ -130,10 +130,12 @@ def main():
         logging_steps=config["logging_steps"],
         save_strategy=config["save_strategy"],
         bf16=config["bf16"],
+        gradient_checkpointing=config.get("gradient_checkpointing", True),
+        optim=config.get("optim", "paged_adamw_32bit"),
         report_to="none",
         dataset_text_field="text",
         max_length=config["max_length"],
-        ddp_find_unused_parameters=False # Crucial for LoRA + DDP stability
+        ddp_find_unused_parameters=False
     )
 
     trainer = SFTTrainer(
@@ -163,11 +165,42 @@ def main():
     if local_rank == 0:
         stop_heartbeat.set()
 
-    # 8. SAVE FINAL ADAPTER
-    if local_rank == 0: # Only let the Master GPU save the final files to prevent corruption
-        final_save_path = f"{config['output_dir']}_final"
+    # 8. SAVE FINAL ADAPTER — absolute path ensures save lands on /workspace (network volume)
+    if local_rank == 0:
+        project_root = os.path.abspath(os.path.dirname(os.path.dirname(__file__)))
+        final_save_path = os.path.join(project_root, "models", "sft_finqa_llama3_final")
+
+        print(f"Saving final SFT adapter to: {final_save_path}")
         trainer.save_model(final_save_path)
-        print(f"Training complete. Final adapter saved to {final_save_path}")
+        tokenizer.save_pretrained(final_save_path)
+
+        # Verify weights were actually written
+        weight_file = os.path.join(final_save_path, "adapter_model.safetensors")
+        if os.path.isfile(weight_file):
+            size_mb = os.path.getsize(weight_file) / 1024 ** 2
+            print(f"adapter_model.safetensors saved ({size_mb:.1f} MB) — permanent on /workspace.")
+        else:
+            raise RuntimeError(f"Save verification FAILED: {weight_file} not found!")
+
+        # Push adapter to HF Hub as permanent off-pod backup
+        hf_token = os.environ.get("HF_TOKEN") or os.environ.get("HF_API_KEY")
+        hf_repo  = config.get("hf_hub_repo")
+        if hf_token and hf_repo:
+            print(f"Pushing SFT adapter to HF Hub: {hf_repo} ...")
+            from huggingface_hub import HfApi
+            api = HfApi(token=hf_token)
+            api.create_repo(repo_id=hf_repo, repo_type="model", exist_ok=True)
+            api.upload_folder(
+                folder_path=final_save_path,
+                repo_id=hf_repo,
+                token=hf_token,
+                commit_message="Upload SFT LoRA adapter — llama3-8b-finqa-sft",
+            )
+            print(f"Adapter live at: https://huggingface.co/{hf_repo}")
+        else:
+            print("HF_TOKEN or hf_hub_repo not set — skipping HF Hub push.")
+
+        print("Training complete.")
 
 if __name__ == "__main__":
     main()

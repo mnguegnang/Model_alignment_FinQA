@@ -3,7 +3,7 @@
 **Blueprint Reference:** Internal PI spec — LLM post-training pipeline for financial QA alignment  
 **Base Model:** `meta-llama/Meta-Llama-3-8B`  
 **Dataset:** FinQA (Zheng et al., 2021) + synthetic RLAIF preference data via Zephyr-7B-β  
-**Maintained by:** Gabin-Maxime  
+**Maintained by:** G-Maxime-N  
 
 ---
 
@@ -67,7 +67,7 @@ Implement evaluation & portfolio packaging:
 - **Judge model:** Groq free tier, `llama-3.3-70b-versatile` (70B, competitive with GPT-4o, free)
 - **Test set difficulty:** Intermediate (FinQA test split — multi-step percentage change, table-grounded QA)
 - **HF Hub strategy:** Push adapter only (~150MB) not merged model (~16GB). Repo auto-created by script.
-- **HF repo:** `Gabin-Maxime/llama3-8b-finqa-dpo` — update in `configs/eval_config.yaml` if HF username differs
+- **HF repo:** `G-Maxime-N/llama3-8b-finqa-dpo` — update in `configs/eval_config.yaml` if HF username differs
 - **Third metric added:** Hallucination rate (binary, from judge) — directly measures DPO's core contribution
 - **Training curves:** Plotted from existing `trainer_state.json` files at zero additional compute cost
 
@@ -91,7 +91,7 @@ Implement evaluation & portfolio packaging:
 
 **Pending (user action required):**
 1. Copy `.env.example` → `.env`, add `GROQ_API_KEY` and `HF_TOKEN`
-2. Verify `hf_adapter_repo: "Gabin-Maxime/llama3-8b-finqa-dpo"` in `configs/eval_config.yaml` matches your HF username
+2. Verify `hf_adapter_repo: "G-Maxime-N/llama3-8b-finqa-dpo"` in `configs/eval_config.yaml` matches your HF username
 3. Run `python scripts/04_merge_adapters.py` (merge + HF push)
 4. Run `sbatch scripts/run_eval.sh` (evaluation + visualization)
 

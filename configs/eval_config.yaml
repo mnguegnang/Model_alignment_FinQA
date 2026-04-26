@@ -1,7 +1,14 @@
 # configs/eval_config.yaml
 
 # ─── Judge ────────────────────────────────────────────────────────────────────
-judge_model: "llama-3.3-70b-versatile"    # Groq free tier — set GROQ_API_KEY in .env
+# ─── Judge ────────────────────────────────────────────────────────────────────
+judge_type: "prometheus"                    # "prometheus" (local) | "groq" (cloud)
+
+# Prometheus 2 — local 7B judge, no API quota, purpose-built for LLM evaluation
+prometheus_model_id: "prometheus-eval/prometheus-7b-v2.0"
+
+# Groq fallback (set judge_type: "groq" to use)
+groq_judge_model: "qwen/qwen3-32b"
 
 # ─── Test Set ─────────────────────────────────────────────────────────────────
 test_set_size: 100                          # number of FinQA test samples to evaluate
@@ -28,7 +35,7 @@ models:
 
 # ─── HF Hub ───────────────────────────────────────────────────────────────────
 # UPDATE: confirm your HF username matches — script auto-creates the repo
-hf_adapter_repo: "Gabin-Maxime/llama3-8b-finqa-dpo"
+hf_adapter_repo: "G-Maxime-N/llama3-8b-finqa-dpo"
 
 # ─── Output ───────────────────────────────────────────────────────────────────
 merged_model_path: "./models/llama3-8b-finqa-dpo-merged"

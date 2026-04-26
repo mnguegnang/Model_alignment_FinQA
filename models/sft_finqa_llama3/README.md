@@ -35,10 +35,10 @@ This model was trained with SFT.
 
 ### Framework versions
 
-- TRL: 0.29.0
-- Transformers: 5.3.0
-- Pytorch: 2.10.0
-- Datasets: 4.6.1
+- TRL: 1.2.0
+- Transformers: 5.6.2
+- Pytorch: 2.5.1+cu124
+- Datasets: 4.8.4
 - Tokenizers: 0.22.2
 
 ## Citations
