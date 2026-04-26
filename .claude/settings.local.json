@@ -1,0 +1,20 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(/workspace/Model_alignment_FinQA/.venv/bin/pip install *)",
+      "Bash(bash scripts/run_eval.sh)",
+      "Bash(tee logs/eval_run.log)",
+      "Bash(python3 -c \"import sys,json; d=json.load\\(sys.stdin\\); print\\('best_model:', d.get\\('best_model_checkpoint'\\)\\); print\\('epoch:', d.get\\('epoch'\\)\\); print\\('max_steps:', d.get\\('max_steps'\\)\\); print\\('global_step:', d.get\\('global_step'\\)\\)\")",
+      "Bash(python3 -c \"import sys,json; d=json.load\\(sys.stdin\\); print\\('epoch:', d.get\\('epoch'\\)\\); print\\('max_steps:', d.get\\('max_steps'\\)\\); print\\('global_step:', d.get\\('global_step'\\)\\)\")",
+      "Read(//root/**)",
+      "Bash(pkill -9 -f \"llm_judge_eval\")",
+      "Bash(pkill -f \"05_llm_judge\")",
+      "Bash(pkill -f \"run_eval\")",
+      "Bash(break)",
+      "Bash(bash scripts/run_pipeline.sh)",
+      "Bash(tee logs/pipeline.log)",
+      "Bash(echo \"Pipeline launched with PID $!\")",
+      "Bash(python3 *)"
+    ]
+  }
+}

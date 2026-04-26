@@ -6,6 +6,18 @@
 **/*.ckpt
 notebooks/models/
 
+# Large tokenizer / model config files (stored in HF Hub, not git)
+models/**/tokenizer.json
+models/**/tokenizer_config.json
+models/**/tokenizer.model
+models/**/chat_template.jinja
+models/**/config.json
+models/**/generation_config.json
+models/**/special_tokens_map.json
+
+# Evaluation intermediate files
+results/eval_responses.csv
+
 # Intermediate training checkpoints (only final adapters are kept)
 models/*/checkpoint-*/
 

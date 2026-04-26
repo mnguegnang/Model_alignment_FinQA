@@ -1,0 +1,1260 @@
+model_key,model_name,sample_id,ground_truth,user_prompt,response,faithfulness,reasoning_accuracy,hallucination
+base,Base (Llama-3-8B),0,94.0,"Financial Context:
+entergy corporation and subsidiaries management 2019s financial discussion and analysis a result of the entergy louisiana and entergy gulf states louisiana business combination , results of operations for 2015 also include two items that occurred in october 2015 : 1 ) a deferred tax asset and resulting net increase in tax basis of approximately $ 334 million and 2 ) a regulatory liability of $ 107 million ( $ 66 million net-of-tax ) as a result of customer credits to be realized by electric customers of entergy louisiana , consistent with the terms of the stipulated settleme","Financial Context:
+ | amount ( in millions )
+2015 net revenue | $ 5829
+retail electric price | 187
+volume/weather | 95
+waterford 3 replacement steam generator provision | -32 ( 32 )
+miso deferral | -35 ( 35 )
+louisiana business combination customer credits | -107 ( 107 )
+other | -14 ( 14 )
+2014 net revenue | $ 5735
+
+the retail electric price variance is primarily due to : 2022 formula rate plan increases at entergy louisiana, as approved by the lpsc, effective december 2014 and january 2015 ; 2022 an increase in energy efficiency rider revenue primarily due to increases in the energy efficiency rider at entergy arkansas, as approved by the apsc, effective july 2015 and july 2014, and new energy efficiency riders at entergy louisiana and entergy mississippi that began in the fourth quarter 2014 ; and 2022 an annual net rate increase at entergy mississippi of $ 16 million, effective february 2015, as a result of the mpsc order in the june 2014 rate case. see note 2 to the financial statements for a discussion of rate and regulatory proceedings..
+
+Table:
+ | amount ( in millions )
+2014 net revenue | $ 5735
+retail electric price | 187
+volume/weather | 95
+waterford 3 replacement steam ge",1,4,no
+base,Base (Llama-3-8B),1,0.14464,"Financial Context:
+item 1b . unresolved staff comments not applicable . item 2 . properties as of december 26 , 2015 , our major facilities consisted of : ( square feet in millions ) united states countries total owned facilities1 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 30.7 17.2 47.9 leased facilities2 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 2.1 6.0 8.1 .
+
+Table:
+( square feet in millions ) | unitedstates | othercountries | total
+owned facilit","Answer: 8.1% of 56.0% of 32.8% of 10-k
+
+Question: what percentage of total facilities as measured in square feet are owned?
+Analyze step-by-step, then provide the final answer.",1,1,yes
+base,Base (Llama-3-8B),2,0.09864,"Financial Context:
+undesignated hedges was $ 41.2 million and $ 42.1 million , respectively . the fair value of these hedging instruments in the company 2019s consolidated balance sheets as of october 29 , 2011 and october 30 , 2010 was immaterial . interest rate exposure management 2014 on june 30 , 2009 , the company entered into interest rate swap transactions related to its outstanding 5.0% ( 5.0 % ) senior unsecured notes where the company swapped the notional amount of its $ 375 million of fixed rate debt at 5.0% ( 5.0 % ) into floating interest rate debt through july 1 , 2014 . under th","Financial Context:
+undesignated hedges was $ 41.2 million and $ 42.1 million, respectively. the fair value of these hedging instruments in the company 2019s consolidated balance sheets as of october 29, 2011 and october 30, 2010 was immaterial. interest rate exposure management 2014 on june 30, 2009, the company entered into interest rate swap transactions related to its outstanding 5.0% ( 5.0 % ) senior unsecured notes where the company swapped the notional amount of its $ 375 million of fixed rate debt at 5.0% ( 5.0 % ) into floating interest rate debt through july 1, 2014. under the terms of the swaps, the company will ( i ) receive on the $ 375 million notional amount a 5.0% ( 5.0 % ) annual interest payment that is paid in two installments on the 1st of every january and july, commencing january 1, 2010 through and ending on the maturity date ; and ( ii ) pay on the $ 375 million notional amount an annual three month libor plus 2.05% ( 2.05 % ) ( 2.42% ( 2.42 % ) as of october 29, 2011 ) interest payment, payable in four installments on the 1st of every january, april, july and october, commencing on october 1, 2009 and ending on the maturity date. the libor- based rate is set",5,2,yes
+base,Base (Llama-3-8B),3,0.02899,"Financial Context:
+chairman and a director of the board of fis as well as the chairman of the board of lps . effective march 1 , 2010 , mr . kennedy and the company mutually agreed that he would no longer serve as an executive officer and director of the company and its subsidiaries . the revenue and expense items with lps are , therefore , summarized above as related party activity through march 1 , 2010 . we believe the amounts earned from or charged by us under each of the foregoing arrangements are fair and reasonable . we believe our service arrangements are priced within the range of pri","Financial:
+Secretary
+
+Secretary:
+Secretary
+
+Secretary:
+Secretary
+
+Secretary:
+Secretary
+
+Secretary:
+Secretary
+
+Secretary:
+Secretary
+
+Secretary:
+Secretary
+
+Secretary:
+Secretary
+
+Secretary:
+Secretary
+
+Secretary:
+Secretary
+
+Secretary:
+Secretary
+
+Secretary:
+Secretary
+
+Secretary:
+Secretary
+
+Secretary:
+Secretary
+
+Secretary:
+Secretary
+
+Secretary:
+Secretary
+
+Secretary:
+Secretary
+
+Secretary:
+Secretary
+
+Secretary:
+Secretary
+
+Secretary:
+Secretary
+
+Secretary:
+Secretary
+
+Secretary:
+Secretary
+
+Secretary:
+Secretary
+
+Secretary:
+Secretary
+
+Secretary:
+Secretary
+
+Secretary:
+Secretary
+
+Secretary:
+Secretary
+
+Secretary:
+Secretary
+
+Secretary:
+Secretary
+
+Secretary:
+Secretary
+
+Secretary:
+Secretary
+
+Secretary:
+Secretary
+
+Secretary:
+Secretary
+
+Secretary:
+Secretary
+
+Secretary:
+Secretary
+
+Secretary:
+Secretary
+
+Secretary:
+Secretary
+
+Secretary:
+Secretary
+
+Secretary:
+Secretary
+
+Secretary:
+Secretary
+
+Secretary:
+Secretary
+
+Secretary:
+Secretary
+
+Secretary:
+Secretary
+
+Secretary:
+Secretary
+
+Secretary:
+Secretary
+
+Secretary:
+Secretary
+
+Secretary:
+Secretary
+
+Secretary:
+Secretary
+
+Secretary:
+Secretary
+
+Secretary:
+Secretary
+
+Secretary:
+Secretary
+
+Secretary:
+Secretary
+
+Secretary:
+Secretary
+
+Secretary:
+Secretary
+
+Secretary:
+S",1,1,yes
+base,Base (Llama-3-8B),4,1.1197,"Financial Context:
+performance graph the table below compares the cumulative total shareholder return on our common stock with the cumulative total return of ( i ) the standard & poor's 500 composite stock index ( ""s&p 500 index"" ) , ( ii ) the standard & poor's industrials index ( ""s&p industrials index"" ) and ( iii ) the standard & poor's consumer durables & apparel index ( ""s&p consumer durables & apparel index"" ) , from december 31 , 2012 through december 31 , 2017 , when the closing price of our common stock was $ 43.94 . the graph assumes investments of $ 100 on december 31 , 2012 in our","Financial Context:
+performance graph the table below compares the cumulative total shareholder return on our common stock with the cumulative total return of ( i ) the standard & poor's 500 composite stock index ( ""s&p 500 index"" ), ( ii ) the standard & poor's industrials index ( ""s&p industrials index"" ) and ( iii ) the standard & poor's consumer durables & apparel index ( ""s&p consumer durables & apparel index"" ), from december 31, 2012 through december 31, 2017, when the closing price of our common stock was $ 43.94. the graph assumes investments of $ 100 on december 31, 2012 in our common stock and in each of the three indices and the reinvestment of dividends. the table below sets forth the value, as of december 31 for each of the years indicated, of a $ 100 investment made on december 31, 2012 in each of our common stock, the s&p 500 index, the s&p industrials index and the s&p consumer durables & apparel index and includes the reinvestment of dividends..
+
+Table:
+ | 2013 | 2014 | 2015 | 2016 | 2017
+masco | $ 138.48 | $ 155.26 | $ 200.79 | $ 227.08 | $ 318.46
+s&p 500 index | $ 132.04 | $ 149.89 | $ 151.94 | $ 169.82 | $ 206.49
+s&p industrials index | $ 140.18 | $ 153.73 | $ 1",1,1,yes
+base,Base (Llama-3-8B),5,0.06757,"Financial Context:
+total debt total debt at july 1 , 2006 was $ 1762692000 , of which approximately 75% ( 75 % ) was at fixed rates averaging 6.0% ( 6.0 % ) with an average life of 19 years , and the remainder was at floating rates averaging 5.2% ( 5.2 % ) . certain loan agreements contain typical debt covenants to protect noteholders , including provisions to maintain the company 2019s long-term debt to total capital ratio below a specified level . sysco was in compliance with all debt covenants at july 1 , 2006 . the fair value of sysco 2019s total long-term debt is estimated based on the qu","Financial Context:
+total debt total debt at july 1, 2006 was $ 1762692000, of which approximately 75% ( 75 % ) was at fixed rates averaging 6.0% ( 6.0 % ) with an average life of 19 years, and the remainder was at floating rates averaging 5.2% ( 5.2 % ). certain loan agreements contain typical debt covenants to protect noteholders, including provisions to maintain the company 2019s long-term debt to total capital ratio below a specified level. sysco was in compliance with all debt covenants at july 1, 2006. the fair value of sysco 2019s total long-term debt is estimated based on the quoted market prices for the same or similar issues or on the current rates offered to the company for debt of the same remaining maturities. the fair value of total long-term debt approximated $ 1669999000 at july 1, 2006 and $ 1442721000 at july 2, 2005, respectively. as of july 1, 2006 and july 2, 2005, letters of credit outstanding were $ 60000000 and $ 76817000, respectively. 9. leases although sysco normally purchases assets, it has obligations under capital and operating leases for certain distribution facilities, vehicles and computers. total rental expense under operating leases was $ 100690000",4,2,yes
+base,Base (Llama-3-8B),6,0.10039,"Financial Context:
+the aes corporation notes to consolidated financial statements 2014 ( continued ) december 31 , 2010 , 2009 , and 2008 recourse debt as of december 31 , 2010 is scheduled to reach maturity as set forth in the table below : december 31 , annual maturities ( in millions ) .
+
+Table:
+december 31, | annual maturities ( in millions )
+2011 | $ 463
+2012 | 2014
+2013 | 2014
+2014 | 497
+2015 | 500
+thereafter | 3152
+total recourse debt | $ 4612
+
+recourse debt transactions during 2010 , the company redeemed $ 690 million aggregate principal of its 8.75% ( 8.75 % ) second priority senior s","Financial Context:
+the aes corporation notes to consolidated financial statements 2014 ( continued ) december 31, 2010, 2009, and 2008
+
+Financial Context:
+the aes corporation notes to consolidated financial statements 2014 ( continued ) december 31, 2010, 2009, and 2008
+
+Financial Context:
+the aes corporation notes to consolidated financial statements 2014 ( continued ) december 31, 2010, 2009, and 2008
+
+Financial Context:
+the aes corporation notes to consolidated financial statements 2014 ( continued ) december 31, 2010, 2009, and 2008
+
+Financial Context:
+the aes corporation notes to consolidated financial statements 2014 ( continued ) december 31, 2010, 2009, and 2008
+
+Financial Context:
+the aes corporation notes to consolidated financial statements 2014 ( continued ) december 31, 2010, 2009, and 2008
+
+Financial Context:
+the aes corporation notes to consolidated financial statements 2014 ( continued ) december 31, 2010, 2009, and 2008
+
+Financial Context:
+the aes corporation notes to consolidated financial statements 2014 ( continued ) december 31, 2010, 2009, and 2008
+
+Financial Context:
+the aes corporation notes to consolidated financial statements 2014 ( continued ) december 31",1,1,yes
+base,Base (Llama-3-8B),7,0.11689,"Financial Context:
+the goldman sachs group , inc . and subsidiaries notes to consolidated financial statements commercial lending . the firm 2019s commercial lending commitments are extended to investment-grade and non- investment-grade corporate borrowers . commitments to investment-grade corporate borrowers are principally used for operating liquidity and general corporate purposes . the firm also extends lending commitments in connection with contingent acquisition financing and other types of corporate lending as well as commercial real estate financing . commitments that are extended for ","Financial Context:
+the goldman sachs group, inc. and subsidiaries notes to consolidated financial statements commercial lending. the firm 2019s commercial lending commitments are extended to investment-grade and non- investment-grade corporate borrowers. commitments to investment-grade corporate borrowers are principally used for operating liquidity and general corporate purposes. the firm also extends lending commitments in connection with contingent acquisition financing and other types of corporate lending as well as commercial real estate financing. commitments that are extended for contingent acquisition financing are often intended to be short-term in nature, as borrowers often seek to replace them with other funding sources. sumitomo mitsui financial group, inc. ( smfg ) provides the firm with credit loss protection on certain approved loan commitments ( primarily investment-grade commercial lending commitments ). the notional amount of such loan commitments was $ 27.03 billion and $ 27.51 billion as of december 2015 and december 2014, respectively. the credit loss protection on loan commitments provided by smfg is generally limited to 95% ( 95 % ) of the first loss the firm",1,1,yes
+base,Base (Llama-3-8B),8,yes,"Financial Context:
+2011 2012 2013 2014 2015 2016 comparison of five-year cumulative total shareholder return altria group , inc . altria peer group s&p 500 part ii item 5 . market for registrant 2019s common equity , related stockholder matters and issuer purchases of equity securities . performance graph the graph below compares the cumulative total shareholder return of altria group , inc . 2019s common stock for the last ive years with the cumulative total return for the same period of the s&p 500 index and the altria group , inc . peer group ( 1 ) . the graph assumes the investment of $ 10","Financial Context:
+2011 2012 2013 2014 2015 2016 comparison of five-year cumulative total shareholder return altria group, inc. altria peer group s&p 500 part ii item 5. market for registrant 2019s common equity, related stockholder matters and issuer purchases of equity securities. performance graph the graph below compares the cumulative total shareholder return of altria group, inc. 2019s common stock for the last ive years with the cumulative total return for the same period of the s&p 500 index and the altria group, inc. peer group ( 1 ). the graph assumes the investment of $ 100 in common stock and each of the indices as of the market close on december 31, 2011 and the reinvestment of all dividends on a quarterly basis. source : bloomberg - 201ctotal return analysis 201d calculated on a daily basis and assumes reinvestment of dividends as of the ex-dividend date. ( 1 ) in 2016, the altria group, inc. peer group consisted of u.s.-headquartered consumer product companies that are competitors to altria group, inc. 2019s tobacco operating companies subsidiaries or that have been selected on the basis of revenue or market capitalization : campbell soup company, the coca-cola compa",1,1,yes
+base,Base (Llama-3-8B),9,-35.0,"Financial Context:
+comcast corporation changes in our net deferred tax liability in 2015 that were not recorded as deferred income tax expense are primarily related to decreases of $ 28 million associated with items included in other comprehensive income ( loss ) and decreases of $ 132 million related to acquisitions made in 2015 . our net deferred tax liability includes $ 23 billion related to cable franchise rights that will remain unchanged unless we recognize an impairment or dispose of a cable franchise . as of december 31 , 2015 , we had federal net operating loss carryforwards of $ 135 ","Financial Context:
+comcast corporation changes in our net deferred tax liability in 2015 that were not recorded as deferred income tax expense are primarily related to decreases of $ 28 million associated with items included in other comprehensive income ( loss ) and decreases of $ 132 million related to acquisitions made in 2015. our net deferred tax liability includes $ 23 billion related to cable franchise rights that will remain unchanged unless we recognize an impairment or dispose of a cable franchise. as of december 31, 2015, we had federal net operating loss carryforwards of $ 135 million and various state net operating loss carryforwards that expire in periods through 2035. as of december 31, 2015, we also had foreign net operating loss carryforwards of $ 700 million that are related to the foreign operations of nbcuni- versal, the majority of which expire in periods through 2025. the determination of the realization of the state and foreign net operating loss carryforwards is dependent on our subsidiaries 2019 taxable income or loss, appor- tionment percentages, and state and foreign laws that can change from year to year and impact the amount of such carryforwards. we re",5,1,yes
+base,Base (Llama-3-8B),10,-0.04365,"Financial Context:
+note 10 . commitments and contingencies off-balance sheet commitments and contingencies : credit-related financial instruments include indemnified securities financing , unfunded commitments to extend credit or purchase assets and standby letters of credit . the total potential loss on unfunded commitments , standby letters of credit and securities finance indemnifications is equal to the total contractual amount , which does not consider the value of any collateral . the following is a summary of the contractual amount of credit-related , off-balance sheet financial instrum","Financial Context:
+note 10. commitments and contingencies off-balance sheet commitments and contingencies : credit-related financial instruments include indemnified securities financing, unfunded commitments to extend credit or purchase assets and standby letters of credit. the total potential loss on unfunded commitments, standby letters of credit and securities finance indemnifications is equal to the total contractual amount, which does not consider the value of any collateral. the following is a summary of the contractual amount of credit-related, off-balance sheet financial instruments at december 31. amounts reported do not reflect participations to independent third parties. 2007 2006 ( in millions ).
+
+Table:
+( in millions ) | 2007 | 2006
+indemnified securities financing | $ 558368 | $ 506032
+liquidity asset purchase agreements | 35339 | 30251
+unfunded commitments to extend credit | 17533 | 16354
+standby letters of credit | 4711 | 4926
+
+on behalf of our customers, we lend their securities to creditworthy brokers and other institutions. in certain circumstances, we may indemnify our customers for the fair market value of those securities against a failure of the borrower to r",4,2,yes
+base,Base (Llama-3-8B),11,0.22429,"Financial Context:
+other items on our consolidated financial statements have been appropriately adjusted from the amounts provided in the earnings release , including a reduction of our full year 2016 gross profit and income from operations by $ 2.9 million , and a reduction of net income by $ 1.7 million. .
+
+Table:
+( in thousands ) | at december 31 , 2016 | at december 31 , 2015 | at december 31 , 2014 | at december 31 , 2013 | at december 31 , 2012
+cash and cash equivalents | $ 250470 | $ 129852 | $ 593175 | $ 347489 | $ 341841
+working capital ( 1 ) | 1279337 | 1019953 | 1127772 | 702181 | 6","Financial Context:
+other items on our consolidated financial statements have been appropriately adjusted from the amounts provided in the earnings release, including a reduction of our full year 2016 gross profit and income from operations by $ 2.9 million, and a reduction of net income by $ 1.7 million..
+
+Table:
+( in thousands ) | at december 31, 2016 | at december 31, 2015 | at december 31, 2014 | at december 31, 2013 | at december 31, 2012
+cash and cash equivalents | $ 250470 | $ 129852 | $ 593175 | $ 347489 | $ 341841
+working capital ( 1 ) | 1279337 | 1019953 | 1127772 | 702181 | 651370
+inventories | 917491 | 783031 | 536714 | 469006 | 319286
+total assets | 3644331 | 2865970 | 2092428 | 1576369 | 1155052
+total debt including current maturities | 817388 | 666070 | 281546 | 151551 | 59858
+total stockholders 2019 equity | $ 2030900 | $ 1668222 | $ 1350300 | $ 1053354 | $ 816922
+
+( 1 ) working capital is defined as current assets minus current liabilities..
+
+Question: what is the debt-to-asset ratio?
+Analyze step-by-step, then provide the final answer..",5,3,no
+base,Base (Llama-3-8B),12,0.24566,"Financial Context:
+some operating leases require payment of property taxes , insurance , and maintenance costs in addition to the rent payments . contingent and escalation rent in excess of minimum rent payments and sublease income netted in rent expense were insignificant . noncancelable future lease commitments are : in millions operating leases capital leases .
+
+Table:
+in millions | operating leases | capital leases
+fiscal 2019 | $ 137.4 | $ 0.3
+fiscal 2020 | 115.7 | 0.2
+fiscal 2021 | 92.3 | -
+fiscal 2022 | 70.9 | -
+fiscal 2023 | 51.8 | -
+after fiscal 2023 | 91.2 | -
+total noncancelable fut","Financial Context:
+some operating leases require payment of property taxes, insurance, and maintenance costs in addition to the rent payments. contingent and escalation rent in excess of minimum rent payments and sublease income netted in rent expense were insignificant. noncancelable future lease commitments are : in millions operating leases capital leases.
+
+Table:
+in millions | operating leases | capital leases
+fiscal 2019 | $ 137.4 | $ 0.3
+fiscal 2020 | 115.7 | 0.2
+fiscal 2021 | 92.3 | -
+fiscal 2022 | 70.9 | -
+fiscal 2023 | 51.8 | -
+after fiscal 2023 | 91.2 | -
+total noncancelable future lease commitments | $ 559.3 | $ 0.5
+less : interest |  | -0.2 ( 0.2 )
+present value of obligations under capitalleases |  | $ 0.3
+
+depreciation on capital leases is recorded as depreciation expense in our results of operations. as of may 27, 2018, we have issued guarantees and comfort letters of $ 540.8 million for the debt and other obligations of consolidated subsidiaries, and guarantees and comfort letters of $ 167.3 million for the debt and other obligations of non-consolidated affiliates, mainly cpw. in addition, off-balance sheet arrangements are generally limited to the future payments u",1,1,yes
+base,Base (Llama-3-8B),13,no,"Financial Context:
+2 0 1 9 a n n u a l r e p o r t1 6 performance graph the following chart presents a comparison for the five-year period ended june 30 , 2019 , of the market performance of the company 2019s common stock with the s&p 500 index and an index of peer companies selected by the company . historic stock price performance is not necessarily indicative of future stock price performance . comparison of 5 year cumulative total return among jack henry & associates , inc. , the s&p 500 index , and a peer group the following information depicts a line graph with the following values: .
+
+T","Financial Context:
+2 0 1 9 a n n u a l r e p o r t1 6 performance graph the following chart presents a comparison for the five-year period ended june 30, 2019, of the market performance of the company 2019s common stock with the s&p 500 index and an index of peer companies selected by the company. historic stock price performance is not necessarily indicative of future stock price performance. comparison of 5 year cumulative total return among jack henry & associates, inc., the s&p 500 index, and a peer group the following information depicts a line graph with the following values:.
+
+Table:
+ | 2014 | 2015 | 2016 | 2017 | 2018 | 2019
+jkhy | 100.00 | 110.51 | 151.12 | 182.15 | 231.36 | 240.29
+2019 peer group | 100.00 | 126.23 | 142.94 | 166.15 | 224.73 | 281.09
+2018 peer group | 100.00 | 127.40 | 151.16 | 177.26 | 228.97 | 286.22
+s&p 500 | 100.00 | 107.42 | 111.71 | 131.70 | 150.64 | 166.33
+
+this comparison assumes $ 100 was invested on june 30, 2014, and assumes reinvestments of dividends. total returns are calculated according to market capitalization of peer group members at the beginning of each period. peer companies selected are in the business of providing specialized computer",1,4,no
+base,Base (Llama-3-8B),14,0.01714,"Financial Context:
+three-year period determined by reference to the ownership of persons holding five percent ( 5% ( 5 % ) ) or more of that company 2019s equity securities . if a company undergoes an ownership change as defined by i.r.c . section 382 , the company 2019s ability to utilize its pre-change nol carryforwards to offset post-change income may be limited . the company believes that the limitation imposed by i.r.c . section 382 generally should not preclude use of its federal nol carryforwards , assuming the company has sufficient taxable income in future carryforward periods to util","Financial:
+balance at december 31 2014 | $ 195237
+balance at december 31 2013 | $ 177947
+balance at december 31 2012 | $ 180993
+balance at december 31 2011 | $ 180993
+balance at december 31 2010 | $ 180993
+balance at december 31 2009 | $ 180993
+balance at december 31 2008 | $ 180993
+balance at december 31 2007 | $ 180993
+balance at december 31 2006 | $ 180993
+balance at december 31 2005 | $ 180993
+balance at december 31 2004 | $ 180993
+balance at december 31 2003 | $ 180993
+balance at december 31 2002 | $ 180993
+balance at december 31 2001 | $ 180993
+balance at december 31 2000 | $ 180993
+balance at december 31 1999 | $ 180993
+balance at december 31 1998 | $ 180993
+balance at december 31 1997 | $ 180993
+balance at december 31 1996 | $ 180993
+balance at december 31 1995 | $ 180993
+balance at december 31 1994 | $ 180993
+balance at december 31 1993 | $ 180993
+balance at december 31 1992 | $ 180993
+balance at december 31 1991 | $ 180993
+balance at december 31 1990 | $ 180993
+balance at december 31 1989 | $ 180993
+balance at december 31 1988 | $ 180993
+balance at december 31 1987 | $ 180993
+balance at december 31 1986 | $ 180993
+balance at december 31 1985 | $ 180993
+balance at december",1,1,yes
+base,Base (Llama-3-8B),15,3297.66667,"Financial Context:
+supplementary information on oil and gas producing activities ( unaudited ) changes in the standardized measure of discounted future net cash flows ( in millions ) 2011 2010 2009 .
+
+Table:
+( in millions ) | 2011 | 2010 | 2009
+sales and transfers of oil and gas produced net of production and administrative costs | $ -7922 ( 7922 ) | $ -6330 ( 6330 ) | $ -4876 ( 4876 )
+net changes in prices and production and administrative costs related to future production | 12313 | 9843 | 4840
+extensions discoveries and improved recovery less related costs | 1454 | 1268 | 1399
+development c","Financial Context:
+supplementary information on oil and gas producing activities ( unaudited ) changes in the standardized measure of discounted future net cash flows ( in millions ) 2011 2010 2009.
+
+Table:
+( in millions ) | 2011 | 2010 | 2009
+sales and transfers of oil and gas produced net of production and administrative costs | $ -7922 ( 7922 ) | $ -6330 ( 6330 ) | $ -4876 ( 4876 )
+net changes in prices and production and administrative costs related to future production | 12313 | 9843 | 4840
+extensions discoveries and improved recovery less related costs | 1454 | 1268 | 1399
+development costs incurred during the period | 1899 | 2546 | 2786
+changes in estimated future development costs | -1349 ( 1349 ) | -2153 ( 2153 ) | -3773 ( 3773 )
+revisions of previous quantity estimates | 2526 | 1117 | 5110
+net changes in purchases and sales of minerals in place | 233 | -20 ( 20 ) | -159 ( 159 )
+accretion of discount | 2040 | 1335 | 787
+net change in income taxes | -6676 ( 6676 ) | -4231 ( 4231 ) | -4345 ( 4345 )
+timing and other | 130 | 250 | -149 ( 149 )
+net change for the year | 4648 | 3625 | 1620
+beginning of the year | 9280 | 5655 | 4035
+end of year | $ 13928 | $ 9280 | $ 5655
+
+.
+
+Que",1,5,no
+base,Base (Llama-3-8B),16,65.0,"Financial Context:
+notes to the consolidated financial statements note 1 . general description of business we are a global cruise company . we own royal caribbean international , celebrity cruises , pullmantur , azamara club cruises , cdf croisi e8res de france and a 50% ( 50 % ) joint venture interest in tui cruises . together , these six brands operate a combined 41 ships as of december 31 , 2012 . our ships operate on a selection of worldwide itineraries that call on approximately 455 destinations on all seven continents . basis for preparation of consolidated financial statements the conso","Financial Context:
+notes to the consolidated financial statements note 1. general description of business we are a global cruise company. we own royal caribbean international, celebrity cruises, pullmantur, azamara club cruises, cdf croisi e8res de france and a 50% ( 50 % ) joint venture interest in tui cruises. together, these six brands operate a combined 41 ships as of december 31, 2012. our ships operate on a selection of worldwide itineraries that call on approximately 455 destinations on all seven continents. basis for preparation of consolidated financial statements the consolidated financial statements are prepared in accordance with accounting principles generally accepted in the united states of america ( 201cgaap 201d ). estimates are required for the preparation of financial statements in accordance with these principles. actual results could differ from these estimates. all significant intercompany accounts and transactions are eliminated in consolidation. we consolidate entities over which we have control, usually evidenced by a direct ownership interest of greater than 50% ( 50 % ), and variable interest entities where we are determined to be the primary beneficiary.",5,1,yes
+base,Base (Llama-3-8B),17,705.25,"Financial Context:
+entergy mississippi , inc . management 2019s financial discussion and analysis results of operations net income 2017 compared to 2016 net income increased $ 0.8 million primarily due to higher other income , lower other operation and maintenance expenses , and lower interest expense , substantially offset by higher depreciation and amortization expenses and a higher effective income tax rate . 2016 compared to 2015 net income increased $ 16.5 million primarily due to lower other operation and maintenance expenses , higher net revenues , and a lower effective income tax rate ","Financial Context:
+entergy mississippi, inc. management 2019s financial discussion and analysis results of operations net income 2017 compared to 2016 net income increased $ 0.8 million primarily due to higher other income, lower other operation and maintenance expenses, and lower interest expense, substantially offset by higher depreciation and amortization expenses and a higher effective income tax rate. 2016 compared to 2015 net income increased $ 16.5 million primarily due to lower other operation and maintenance expenses, higher net revenues, and a lower effective income tax rate, partially offset by higher depreciation and amortization expenses. net revenue 2017 compared to 2016 net revenue consists of operating revenues net of : 1 ) fuel, fuel-related expenses, and gas purchased for resale, 2 ) purchased power expenses, and 3 ) other regulatory credits. following is an analysis of the change in net revenue comparing 2017 to 2016. amount ( in millions ).
+
+Table:
+ | amount ( in millions )
+2016 net revenue | $ 705.4
+volume/weather | -18.2 ( 18.2 )
+retail electric price | 13.5
+other | 2.4
+2017 net revenue | $ 703.1
+
+the volume/weather variance is primarily due to the effect of l",4,4,no
+base,Base (Llama-3-8B),18,0.10964,"Financial Context:
+summary fin 48 changes during fiscal 2008 , our aggregate changes in our total gross amount of unrecognized tax benefits are summarized as follows: .
+
+Table:
+beginning balance as of december 1 2007 | $ 201808
+gross increases in unrecognized tax benefits 2013 prior year tax positions | 14009
+gross increases in unrecognized tax benefits 2013 current year tax positions | 11350
+settlements with taxing authorities | -81213 ( 81213 )
+lapse of statute of limitations | -3512 ( 3512 )
+foreign exchange gains and losses | -2893 ( 2893 )
+ending balance as of november 28 2008 | $ 139549
+","Financial Context:
+summary fin 48 changes during fiscal 2008, our aggregate changes in our total gross amount of unrecognized tax benefits are summarized as follows:.
+
+Table:
+beginning balance as of december 1 2007 | $ 201808
+gross increases in unrecognized tax benefits 2013 prior year tax positions | 14009
+gross increases in unrecognized tax benefits 2013 current year tax positions | 11350
+settlements with taxing authorities | -81213 ( 81213 )
+lapse of statute of limitations | -3512 ( 3512 )
+foreign exchange gains and losses | -2893 ( 2893 )
+ending balance as of november 28 2008 | $ 139549
+
+the gross liability for unrecognized tax benefits at november 28, 2008 of $ 139.5 million is exclusive of interest and penalties. if the total fin 48 gross liability for unrecognized tax benefits at november 28, 2008 were recognized in the future, the following amounts, net of an estimated $ 12.9 million benefit related to deducting such payments on future tax returns, would result : $ 57.7 million of unrecognized tax benefits would decrease the effective tax rate and $ 68.9 million would decrease goodwill. as of november 28, 2008, the combined amount of accrued interest and penalties related t",1,2,yes
+base,Base (Llama-3-8B),19,68.9,"Financial Context:
+jpmorgan chase & co./2010 annual report 273 the following table presents the u.s . and non-u.s . components of income before income tax expense/ ( benefit ) and extraordinary gain for the years ended december 31 , 2010 , 2009 and 2008 . year ended december 31 , ( in millions ) 2010 2009 2008 .
+
+Table:
+year ended december 31 ( in millions ) | 2010 | 2009 | 2008
+u.s . | $ 16568 | $ 6263 | $ -2094 ( 2094 )
+non-u.s. ( a ) | 8291 | 9804 | 4867
+income before incometax expense/ ( benefit ) andextraordinary gain | $ 24859 | $ 16067 | $ 2773
+
+non-u.s. ( a ) 8291 9804 4867 income befo","Financial Context:
+jpmorgan chase & co./2010 annual report 273 the following table presents the u.s. and non-u.s. components of income before income tax expense/ ( benefit ) and extraordinary gain for the years ended december 31, 2010, 2009 and 2008. year ended december 31, ( in millions ) 2010 2009 2008.
+
+Table:
+year ended december 31 ( in millions ) | 2010 | 2009 | 2008
+u.s. | $ 16568 | $ 6263 | $ -2094 ( 2094 )
+non-u.s. ( a ) | 8291 | 9804 | 4867
+income before incometax expense/ ( benefit ) andextraordinary gain | $ 24859 | $ 16067 | $ 2773
+
+non-u.s. ( a ) 8291 9804 4867 income before income tax expense/ ( benefit ) and extraordinary gain $ 24859 $ 16067 $ 2773 ( a ) for purposes of this table, non-u.s. income is defined as income generated from operations located outside the u.s. note 28 2013 restrictions on cash and intercompany funds transfers the business of jpmorgan chase bank, national association ( 201cjpmorgan chase bank, n.a. 201d ) is subject to examination and regulation by the office of the comptroller of the currency ( 201cocc 201d ). the bank is a member of the u.s. federal reserve sys- tem, and its deposits in the u.s. are insured by the fdic. the board of governo",1,1,yes
+base,Base (Llama-3-8B),20,-0.08422,"Financial Context:
+residential mortgage-backed securities at december 31 , 2012 , our residential mortgage-backed securities portfolio was comprised of $ 31.4 billion fair value of us government agency-backed securities and $ 6.1 billion fair value of non-agency ( private issuer ) securities . the agency securities are generally collateralized by 1-4 family , conforming , fixed-rate residential mortgages . the non-agency securities are also generally collateralized by 1-4 family residential mortgages . the mortgage loans underlying the non-agency securities are generally non-conforming ( i.e. ","Financial Context:
+residential mortgage loans held for sale at december 31, 2012, the balance relating to these loans was $ 2096 million, compared to $ 1415 million at december 31, 2011. we sold $ 32 million in unpaid principal balances of these residential mortgage loans held for sale carried at fair value in 2012 and sold $ 25 million in 2011. the pnc financial services group, inc. 2013 form 10-k 50.
+
+Question: what was the percentage change in the residential mortgage loans designated for sale at fair value from 2008 to 2009
+Analyze step-by-step, then provide the final answer. the pnc financial services group, inc. 2013 form 10-k 51.
+
+Question: what was the percentage change in the residential mortgage loans designated for sale at fair value from 2008 to 2009
+Analyze step-by-step, then provide the final answer. the pnc financial services group, inc. 2013 form 10-k 52.
+
+Question: what was the percentage change in the residential mortgage loans designated for sale at fair value from 2008 to 2009
+Analyze step-by-step, then provide the final answer. the pnc financial services group, inc. 2013 form 10-k 53.
+
+Question: what was the percentage change in the residential mortgage loans d",1,1,yes
+base,Base (Llama-3-8B),21,1.1363,"Financial Context:
+there were no share repurchases in 2016 . stock performance graph the graph below matches fidelity national information services , inc.'s cumulative 5-year total shareholder return on common stock with the cumulative total returns of the s&p 500 index and the s&p supercap data processing & outsourced services index.aa the graph tracks the performance of a $ 100 investment in our common stock and in each index ( with the reinvestment of all dividends ) from december 31 , 2011 to december 31 , 2016. .
+
+Table:
+ | 12/11 | 12/12 | 12/13 | 12/14 | 12/15 | 12/16
+fidelity national i",\begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{align} \begin{ali,1,1,yes
+base,Base (Llama-3-8B),22,0.09302,"Financial Context:
+part ii item 5 . market for registrant 2019s common equity , related stockholder matters and issuer purchases of equity securities the following table presents reported quarterly high and low per share sale prices of our common stock on the nyse for the years 2016 and 2015. .
+
+Table:
+2016 | high | low
+quarter ended march 31 | $ 102.93 | $ 83.07
+quarter ended june 30 | 113.63 | 101.87
+quarter ended september 30 | 118.26 | 107.57
+quarter ended december 31 | 118.09 | 99.72
+2015 | high | low
+quarter ended march 31 | $ 101.88 | $ 93.21
+quarter ended june 30 | 98.64 | 91.99
+quarte","Financial Context:
+part ii item 5. market for registrant 2019s common equity, related stockholder matters and issuer purchases of equity securities the following table presents reported quarterly high and low per share sale prices of our common stock on the nyse for the years 2016 and 2015..
+
+Table:
+2016 | high | low
+quarter ended march 31 | $ 102.93 | $ 83.07
+quarter ended june 30 | 113.63 | 101.87
+quarter ended september 30 | 118.26 | 107.57
+quarter ended december 31 | 118.09 | 99.72
+2015 | high | low
+quarter ended march 31 | $ 101.88 | $ 93.21
+quarter ended june 30 | 98.64 | 91.99
+quarter ended september 30 | 101.54 | 86.83
+quarter ended december 31 | 104.12 | 87.23
+
+on february 17, 2017, the closing price of our common stock was $ 108.11 per share as reported on the nyse. as of february 17, 2017, we had 427195037 outstanding shares of common stock and 153 registered holders. dividends as a reit, we must annually distribute to our stockholders an amount equal to at least 90% ( 90 % ) of our reit taxable income ( determined before the deduction for distributed earnings and excluding any net capital gain ). generally, we have distributed and expect to continue to distribute all or",1,1,yes
+base,Base (Llama-3-8B),23,0.01741,"Financial Context:
+loan activity . from time to time , we make loans to owners of hotels that we operate or franchise . loan collections , net of loan advances , amounted to $ 35 million in 2018 , compared to net collections of $ 94 million in 2017 . at year-end 2018 , we had $ 131 million of senior , mezzanine , and other loans outstanding , compared to $ 149 million outstanding at year-end 2017 . equity method investments . cash outflows of $ 72 million in 2018 , $ 62 million in 2017 , and $ 13 million in 2016 for equity method investments primarily reflect our investments in several joint v","Financial Context:
+loan activity. from time to time, we make loans to owners of hotels that we operate or franchise. loan collections, net of loan advances, amounted to $ 35 million in 2018, compared to net collections of $ 94 million in 2017. at year-end 2018, we had $ 131 million of senior, mezzanine, and other loans outstanding, compared to $ 149 million outstanding at year-end 2017. equity method investments. cash outflows of $ 72 million in 2018, $ 62 million in 2017, and $ 13 million in 2016 for equity method investments primarily reflect our investments in several joint ventures. financing activities cash flows debt. debt increased by $ 1109 million in 2018, to $ 9347 million at year-end 2018 from $ 8238 million at year-end 2017, primarily due to the issuance of our series x, y, z, and aa notes, partially offset by the maturity of our series s notes ( $ 330 million ) and lower outstanding commercial paper ( $ 126 million ). see footnote 10. long-term debt for additional information on the debt issuances. our financial objectives include diversifying our financing sources, optimizing the mix and maturity of our long-term debt, and reducing our working capital. at year-end 201",5,5,no
+base,Base (Llama-3-8B),24,1.59172,"Financial Context:
+table of contents configuration , amenities provided to passengers , loyalty programs , the automation of travel agent reservation systems , onboard products , markets served and other services . we compete with both major network airlines and low-cost carriers throughout our network . international in addition to our extensive domestic service , we provide international service to canada , central and south america , asia , europe , australia and new zealand . in providing international air transportation , we compete with u.s . airlines , foreign investor-owned airlines an",".
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+",1,1,yes
+base,Base (Llama-3-8B),25,2.63855,"Financial Context:
+item 2 . properties a summary of our significant locations at december 31 , 2007 is shown in the following table . all facilities are leased , except for 166000 square feet of our office in alpharetta , georgia . square footage amounts are net of space that has been sublet or part of a facility restructuring. .
+
+Table:
+location | approximate square footage
+alpharetta georgia | 219000
+arlington virginia | 196000
+jersey city new jersey | 107000
+charlotte north carolina | 83000
+menlo park california | 79000
+sandy utah | 77000
+toronto canada | 75000
+new york new york | 60000
+chi","Financial Context:
+item 2. properties a summary of our significant locations at december 31, 2007 is shown in the following table. all facilities are leased, except for 166000 square feet of our office in alpharetta, georgia. square footage amounts are net of space that has been sublet or part of a facility restructuring..
+
+Table:
+location | approximate square footage
+alpharetta georgia | 219000
+arlington virginia | 196000
+jersey city new jersey | 107000
+charlotte north carolina | 83000
+menlo park california | 79000
+sandy utah | 77000
+toronto canada | 75000
+new york new york | 60000
+chicago illinois | 29000
+
+all of our facilities are used by both our retail and institutional segments. in addition to the significant facilities above, we also lease all of our 27 e*trade financial branches, ranging in space from 2500 to 13000 square feet. all other leased facilities with space of less than 25000 square feet are not listed by location. we believe our facilities space is adequate to meet our needs in 2008. item 3. legal proceedings in june 2002, the company acquired from marketxt holdings, inc. ( formerly known as 201ctradescape corporation 201d ) the following entities : tradescape sec",1,1,yes
+base,Base (Llama-3-8B),26,0.34807,"Financial Context:
+notes to consolidated financial statements 2014 ( continued ) note 10 2014shareholders 2019 equity on april 23 , 2010 , our board of directors approved a share repurchase program that authorized the purchase of up to $ 100.0 million of global payments 2019 stock in the open market or as otherwise may be determined by us , subject to market conditions , business opportunities , and other factors . under this authorization , we repurchased 2382890 shares of our common stock at a cost of $ 100.0 million , or an average of $ 41.97 per share , including commissions . repurchased ","Financial Context:
+notes to consolidated financial statements 2014 ( continued ) note 10 2014shareholders 2019 equity on april 23, 2010, our board of directors approved a share repurchase program that authorized the purchase of up to $ 100.0 million of global payments 2019 stock in the open market or as otherwise may be determined by us, subject to market conditions, business opportunities, and other factors. under this authorization, we repurchased 2382890 shares of our common stock at a cost of $ 100.0 million, or an average of $ 41.97 per share, including commissions. repurchased shares are held as treasury stock. in addition, we have $ 13.0 million remaining under the authorization from our original share repurchase program initiated during fiscal 2007. these repurchased shares were retired and are available for future issuance. we did not repurchase shares under this plan in fiscal 2010. this authorization has no expiration date and may be suspended or terminated at any time. note 11 2014share-based awards and options as of may 31, 2010, we have four share-based employee compensation plans. for all share-based awards granted after june 1, 2006, compensation expense is recogniz",5,3,no
+base,Base (Llama-3-8B),27,-0.30851,"Financial Context:
+summary fin 48 changes during fiscal 2008 , our aggregate changes in our total gross amount of unrecognized tax benefits are summarized as follows: .
+
+Table:
+beginning balance as of december 1 2007 | $ 201808
+gross increases in unrecognized tax benefits 2013 prior year tax positions | 14009
+gross increases in unrecognized tax benefits 2013 current year tax positions | 11350
+settlements with taxing authorities | -81213 ( 81213 )
+lapse of statute of limitations | -3512 ( 3512 )
+foreign exchange gains and losses | -2893 ( 2893 )
+ending balance as of november 28 2008 | $ 139549
+","Financial Context:
+summary fin 48 changes during fiscal 2008, our aggregate changes in our total gross amount of unrecognized tax benefits are summarized as follows:.
+
+Table:
+beginning balance as of december 1 2007 | $ 201808
+gross increases in unrecognized tax benefits 2013 prior year tax positions | 14009
+gross increases in unrecognized tax benefits 2013 current year tax positions | 11350
+settlements with taxing authorities | -81213 ( 81213 )
+lapse of statute of limitations | -3512 ( 3512 )
+foreign exchange gains and losses | -2893 ( 2893 )
+ending balance as of november 28 2008 | $ 139549
+
+the gross liability for unrecognized tax benefits at november 28, 2008 of $ 139.5 million is exclusive of interest and penalties. if the total fin 48 gross liability for unrecognized tax benefits at november 28, 2008 were recognized in the future, the following amounts, net of an estimated $ 12.9 million benefit related to deducting such payments on future tax returns, would result : $ 57.7 million of unrecognized tax benefits would decrease the effective tax rate and $ 68.9 million would decrease goodwill. as of november 28, 2008, the combined amount of accrued interest and penalties related t",1,2,yes
+base,Base (Llama-3-8B),28,5.8,"Financial Context:
+notes to consolidated financial statements for the years ended february 3 , 2006 , january 28 , 2005 , and january 30 , 2004 , gross realized gains and losses on the sales of available-for-sale securities were not mate- rial . the cost of securities sold is based upon the specific identification method . merchandise inventories inventories are stated at the lower of cost or market with cost determined using the retail last-in , first-out ( 201clifo 201d ) method . the excess of current cost over lifo cost was approximately $ 5.8 million at february 3 , 2006 and $ 6.3 million","Financial Context:
+notes to consolidated financial statements for the years ended february 3, 2006, january 28, 2005, and january 30, 2004, gross realized gains and losses on the sales of available-for-sale securities were not mate- rial. the cost of securities sold is based upon the specific identification method. merchandise inventories inventories are stated at the lower of cost or market with cost determined using the retail last-in, first-out ( 201clifo 201d ) method. the excess of current cost over lifo cost was approximately $ 5.8 million at february 3, 2006 and $ 6.3 million at january 28, 2005. current cost is deter- mined using the retail first-in, first-out method. lifo reserves decreased $ 0.5 million and $ 0.2 million in 2005 and 2004, respectively, and increased $ 0.7 million in 2003. costs directly associated with warehousing and distribu- tion are capitalized into inventory. in 2005, the company expanded the number of inven- tory departments it utilizes for its gross profit calculation from 10 to 23. the impact of this change in estimate on the company 2019s consolidated 2005 results of operations was an estimated reduction of gross profit and a corre- sponding decr",1,1,yes
+base,Base (Llama-3-8B),29,1.13599,"Financial Context:
+alexion pharmaceuticals , inc . notes to consolidated financial statements for the years ended december 31 , 2016 , 2015 and 2014 ( amounts in millions except per share amounts ) depending upon our consolidated net leverage ratio ( as calculated in accordance with the credit agreement ) . at december 31 , 2016 , the interest rate on our outstanding loans under the credit agreement was 2.52% ( 2.52 % ) . our obligations under the credit facilities are guaranteed by certain of alexion 2019s foreign and domestic subsidiaries and secured by liens on certain of alexion 2019s and ","Financial Context:
+alexion pharmaceuticals, inc. notes to consolidated financial statements for the years ended december 31, 2016, 2015 and 2014 ( amounts in millions except per share amounts ) depending upon our consolidated net leverage ratio ( as calculated in accordance with the credit agreement ). at december 31, 2016, the interest rate on our outstanding loans under the credit agreement was 2.52% ( 2.52 % ). our obligations under the credit facilities are guaranteed by certain of alexion 2019s foreign and domestic subsidiaries and secured by liens on certain of alexion 2019s and its subsidiaries 2019 equity interests, subject to certain exceptions. the credit agreement requires us to comply with certain financial covenants on a quarterly basis. under these financial covenants, we are required to deliver to the administrative agent, not later than 50 days after each fiscal quarter, our quarterly financial statements, and within 5 days thereafter, a compliance certificate. in november 2016, we obtained a waiver from the necessary lenders for this requirement and the due date for delivery of the third quarter 2016 financial statements and compliance certificate was extended to j",4,1,yes
+base,Base (Llama-3-8B),30,0.16417,"Financial Context:
+notes to the consolidated financial statements union pacific corporation and subsidiary companies for purposes of this report , unless the context otherwise requires , all references herein to the 201ccorporation 201d , 201ccompany 201d , 201cupc 201d , 201cwe 201d , 201cus 201d , and 201cour 201d mean union pacific corporation and its subsidiaries , including union pacific railroad company , which will be separately referred to herein as 201cuprr 201d or the 201crailroad 201d . 1 . nature of operations operations and segmentation 2013 we are a class i railroad operating in ","Financial: in 2015 what was the percent of the total operating revenues associated with automotive products
+Analyze step-by-step, then provide the final answer.",1,1,yes
+base,Base (Llama-3-8B),31,0.28238,"Financial Context:
+special asset pool special asset pool ( sap ) , which constituted approximately 28% ( 28 % ) of citi holdings by assets as of december 31 , 2009 , is a portfolio of securities , loans and other assets that citigroup intends to actively reduce over time through asset sales and portfolio run-off . at december 31 , 2009 , sap had $ 154 billion of assets . sap assets have declined by $ 197 billion or 56% ( 56 % ) from peak levels in 2007 reflecting cumulative write-downs , asset sales and portfolio run-off . assets have been reduced by $ 87 billion from year-ago levels . approxi","Financial Context:
+special asset pool special asset pool ( sap ), which constituted approximately 28% ( 28 % ) of citi holdings by assets as of december 31, 2009, is a portfolio of securities, loans and other assets that citigroup intends to actively reduce over time through asset sales and portfolio run-off. at december 31, 2009, sap had $ 154 billion of assets. sap assets have declined by $ 197 billion or 56% ( 56 % ) from peak levels in 2007 reflecting cumulative write-downs, asset sales and portfolio run-off. assets have been reduced by $ 87 billion from year-ago levels. approximately 60% ( 60 % ) of sap assets are now accounted for on an accrual basis, which has helped reduce income volatility. in millions of dollars 2009 2008 2007 % (  % ) change 2009 vs. 2008 % (  % ) change 2008 vs. 2007.
+
+Table:
+in millions of dollars | 2009 | 2008 | 2007 | % (  % ) change 2009 vs. 2008 | % (  % ) change 2008 vs. 2007
+net interest revenue | $ 3173 | $ 3332 | $ 2723 | ( 5 ) % (  % ) | 22% ( 22 % )
+non-interest revenue | -6855 ( 6855 ) | -42906 ( 42906 ) | -20619 ( 20619 ) | 84 | nm
+revenues net of interest expense | $ -3682 ( 3682 ) | $ -39574 ( 39574 ) | $ -17896 ( 17896 ) | 91% ( 91 % ) |",4,2,yes
+base,Base (Llama-3-8B),32,829.0,"Financial Context:
+notes to consolidated financial statements ( continued ) note 7 2014income taxes ( continued ) as of september 30 , 2006 , the company has state and foreign tax loss and state credit carryforwards , the tax effect of which is $ 55 million . certain of those carryforwards , the tax effect of which is $ 12 million , expire between 2016 and 2019 . a portion of these carryforwards was acquired from the company 2019s previous acquisitions , the utilization of which is subject to certain limitations imposed by the internal revenue code . the remaining benefits from tax losses and ","Assistant:
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant
+assistant",1,1,yes
+base,Base (Llama-3-8B),33,0.05543,"Financial Context:
+management 2019s discussion and analysis 58 jpmorgan chase & co./2018 form 10-k net interest income and net yield excluding cib 2019s markets businesses in addition to reviewing net interest income and the net interest yield on a managed basis , management also reviews these metrics excluding cib 2019s markets businesses , as shown below ; these metrics , which exclude cib 2019s markets businesses , are non-gaap financial measures . management reviews these metrics to assess the performance of the firm 2019s lending , investing ( including asset-liability management ) and de","Financial Context:
+management 2019s discussion and analysis 58 jpmorgan chase & co./2018 form 10-k net interest income and net yield excluding cib 2019s markets businesses in addition to reviewing net interest income and the net interest yield on a managed basis, management also reviews these metrics excluding cib 2019s markets businesses, as shown below ; these metrics, which exclude cib 2019s markets businesses, are non-gaap financial measures. management reviews these metrics to assess the performance of the firm 2019s lending, investing ( including asset-liability management ) and deposit-raising activities. the resulting metrics that exclude cib 2019s markets businesses are referred to as non-markets-related net interest income and net yield. cib 2019s markets businesses are fixed income markets and equity markets. management believes that disclosure of non-markets-related net interest income and net yield provides investors and analysts with other measures by which to analyze the non-markets-related business trends of the firm and provides a comparable measure to other financial institutions that are primarily focused on lending, investing and deposit-raising activities. year",1,1,yes
+base,Base (Llama-3-8B),34,61545.0,"Financial Context:
+investment securities table 11 : details of investment securities .
+
+Table:
+in millions | december 31 2012 amortized cost | december 31 2012 fair value | december 31 2012 amortized cost | fair value
+total securities available for sale ( a ) | $ 49447 | $ 51052 | $ 48609 | $ 48568
+total securities held to maturity | 10354 | 10860 | 12066 | 12450
+total securities | $ 59801 | $ 61912 | $ 60675 | $ 61018
+
+( a ) includes $ 367 million of both amortized cost and fair value of securities classified as corporate stocks and other at december 31 , 2012 . comparably , at december 31 , ","Answer: $ 49447 | $ 51052 | $ 48609 | $ 48568
+total securities available for sale ( a ) | $ 49447 | $ 51052 | $ 48609 | $ 48568
+total securities held to maturity | 10354 | 10860 | 12066 | 12450
+total securities | $ 59801 | $ 61912 | $ 60675 | $ 61018
+
+( a ) includes $ 367 million of both amortized cost and fair value of securities classified as corporate stocks and other at december 31, 2012. comparably, at december 31, 2011, the amortized cost and fair value of corporate stocks and other was $ 368 million. the remainder of securities available for sale were debt securities. the carrying amount of investment securities totaled $ 61.4 billion at december 31, 2012, which was made up of $ 51.0 billion of securities available for sale carried at fair value and $ 10.4 billion of securities held to maturity carried at amortized cost. comparably, at december 31, 2011, the carrying value of investment securities totaled $ 60.6 billion of which $ 48.6 billion represented securities available for sale carried at fair value and $ 12.0 billion of securities held to maturity carried at amortized cost. the increase in carrying amount between the periods primarily reflected an increase of $ 2.0 b",1,1,yes
+base,Base (Llama-3-8B),35,112.0,"Financial Context:
+abiomed , inc . and subsidiaries notes to consolidated financial statements 2014 ( continued ) note 14 . income taxes ( continued ) and transition and defines the criteria that must be met for the benefits of a tax position to be recognized . as a result of its adoption of fin no . 48 , the company has recorded the cumulative effect of the change in accounting principle of $ 0.3 million as a decrease to opening retained earnings and an increase to other long-term liabilities as of april 1 , 2007 . this adjustment relates to state nexus for failure to file tax returns in vari","Financial Context:
+abiomed, inc. and subsidiaries notes to consolidated financial statements 2014 ( continued ) note 14. income taxes ( continued ) and transition and defines the criteria that must be met for the benefits of a tax position to be recognized. as a result of its adoption of fin no. 48, the company has recorded the cumulative effect of the change in accounting principle of $ 0.3 million as a decrease to opening retained earnings and an increase to other long-term liabilities as of april 1, 2007. this adjustment relates to state nexus for failure to file tax returns in various states for the years ended march 31, 2003, 2004, and 2005. the company has initiated a voluntary disclosure plan. the company has elected to recognize interest and/or penalties related to income tax matters in income tax expense in its consolidated statements of operations. as of april 1, 2007, accrued interest was not significant and was recorded as part of the $ 0.3 million adjustment to the opening balance of retained earnings. as of march 31, 2008, no penalties have been accrued which is consistent with the company 2019s discussions with states in connection with the company 2019s voluntary di",5,2,yes
+base,Base (Llama-3-8B),36,0.64961,"Financial Context:
+we may not be able to generate sufficient cash to service all of our indebtedness and may be forced to take other actions to satisfy our obligations under our indebtedness , which may not be successful . our ability to make scheduled payments on or to refinance our debt obligations depends on our financial condition , operating performance and our ability to receive dividend payments from our subsidiaries , which is subject to prevailing economic and competitive conditions , regulatory approval and certain financial , business and other factors beyond our control . we may no","Financial Context:
+we may not be able to generate sufficient cash to service all of our indebtedness and may be forced to take other actions to satisfy our obligations under our indebtedness, which may not be successful. our ability to make scheduled payments on or to refinance our debt obligations depends on our financial condition, operating performance and our ability to receive dividend payments from our subsidiaries, which is subject to prevailing economic and competitive conditions, regulatory approval and certain financial, business and other factors beyond our control. we may not be able to maintain a level of cash flows from operating activities sufficient to permit us to pay the principal and interest on our indebtedness. if our cash flows and capital resources are insufficient to fund our debt service obligations, we may be forced to reduce or delay investments and capital expenditures, or to sell assets, seek additional capital or restructure or refinance our indebtedness. these alternative measures may not be successful and may not permit us to meet our scheduled debt service obligations. in addition, the terms of existing or future debt instruments may restrict us fro",1,1,yes
+base,Base (Llama-3-8B),37,0.75799,"Financial Context:
+item 2 . properties a summary of our significant locations at december 31 , 2007 is shown in the following table . all facilities are leased , except for 166000 square feet of our office in alpharetta , georgia . square footage amounts are net of space that has been sublet or part of a facility restructuring. .
+
+Table:
+location | approximate square footage
+alpharetta georgia | 219000
+arlington virginia | 196000
+jersey city new jersey | 107000
+charlotte north carolina | 83000
+menlo park california | 79000
+sandy utah | 77000
+toronto canada | 75000
+new york new york | 60000
+chi","Question: as of december 2007 what was the percent of the square footage in alpharetta georgia not yet leased
+Analyze step-by-step, then provide the final answer.",1,1,yes
+base,Base (Llama-3-8B),38,12.1,"Financial Context:
+the goldman sachs group , inc . and subsidiaries notes to consolidated financial statements the firm is unable to develop an estimate of the maximum payout under these guarantees and indemnifications . however , management believes that it is unlikely the firm will have to make any material payments under these arrangements , and no material liabilities related to these guarantees and indemnifications have been recognized in the consolidated statements of financial condition as of both december 2017 and december 2016 . other representations , warranties and indemnifications ","Financial Context:
+the goldman sachs group, inc. and subsidiaries notes to consolidated financial statements the firm is unable to develop an estimate of the maximum payout under these guarantees and indemnifications. however, management believes that it is unlikely the firm will have to make any material payments under these arrangements, and no material liabilities related to these guarantees and indemnifications have been recognized in the consolidated statements of financial condition as of both december 2017 and december 2016. other representations, warranties and indemnifications. the firm provides representations and warranties to counterparties in connection with a variety of commercial transactions and occasionally indemnifies them against potential losses caused by the breach of those representations and warranties. the firm may also provide indemnifications protecting against changes in or adverse application of certain u.s. tax laws in connection with ordinary-course transactions such as securities issuances, borrowings or derivatives. in addition, the firm may provide indemnifications to some counterparties to protect them in the event additional taxes are owed or paym",1,1,yes
+base,Base (Llama-3-8B),39,3876875.0,"Financial Context:
+table of contents marketaxess holdings inc . notes to consolidated financial statements 2014 ( continued ) ( in thousands , except share and per share amounts ) the combined aggregate amount of redemption requirements for the senior preferred shares was as follows : shares of series b convertible preferred stock were convertible into common stock on a 3.33-for-one basis and only in connection with an initial public offering of the company 2019s stock . dividends on the series b convertible preferred stock accrued at the rate of 8% ( 8 % ) per annum and were subordinate to di","Financial Context:
+table of contents marketaxess holdings inc. notes to consolidated financial statements 2014 ( continued ) ( in thousands, except share and per share amounts ) the combined aggregate amount of redemption requirements for the senior preferred shares was as follows : shares of series b convertible preferred stock were convertible into common stock on a 3.33-for-one basis and only in connection with an initial public offering of the company 2019s stock. dividends on the series b convertible preferred stock accrued at the rate of 8% ( 8 % ) per annum and were subordinate to dividend payments on the senior preferred shares. shares of series b convertible preferred stock had a liquidation preference equal to the original issue price plus all cumulative accrued but unpaid dividends. the liquidation preference was subordinate to that of the senior preferred shares. cumulative accrued but unpaid dividends were forfeited upon conversion of shares of series b convertible preferred stock into common stock. as such, the company did not accrue dividends, as liquidation of the shares of series b convertible preferred stock was not anticipated. as of december 31, 2004, the compan",1,1,yes
