@@ -1,5 +1,9 @@
 # scripts/02_run_sft.py
 import os
+# Pin HF downloads to the network volume regardless of how the script is invoked.
+# Container disk on RunPod is ~20 GB; Llama-3-8B alone is 16 GB in bfloat16.
+os.environ.setdefault("HF_HOME", "/workspace/.cache/huggingface")
+os.environ.setdefault("TRANSFORMERS_CACHE", "/workspace/.cache/huggingface/hub")
 os.environ["TOKENIZERS_PARALLELISM"] = "false"  # to prevent conflict with num_proc
 import threading
 import time
@@ -7,6 +11,7 @@ import yaml
 import requests
 import torch
 from datasets import Dataset
+from sklearn.model_selection import train_test_split
 from transformers import AutoModelForCausalLM, AutoTokenizer
 from peft import LoraConfig, get_peft_model, TaskType
 from trl import SFTTrainer, SFTConfig
@@ -99,7 +104,11 @@ def main():
     # Process the entire dataset using our modular function
     structured_list = [format_finqa_github_to_chat(example) for example in raw_data]
 
-    hf_dataset = Dataset.from_list(structured_list)
+    # 5% holdout for validation — enables overfitting detection during SFT.
+    # Gao et al. 2022 show that an overfit SFT init degrades the DPO reference model.
+    train_list, val_list = train_test_split(structured_list, test_size=0.05, random_state=42)
+    if local_rank == 0:
+        print(f"Train: {len(train_list)} examples | Val: {len(val_list)} examples")
 
     def apply_chatml_template(batch):
         # batch["messages"] is a LIST of conversations (because batched=True)
@@ -110,12 +119,19 @@ def main():
         ]
         return batch
 
-    train_dataset = hf_dataset.map(
+    train_dataset = Dataset.from_list(train_list).map(
         apply_chatml_template,
-        batched=True,                 # processes list of examples at once
-        batch_size=1000,              # 1000 examples per batch
-        num_proc=1,                   # Use 1 process to avoid tokenizer serialization issues
-        desc="Applying Chat Template"
+        batched=True,
+        batch_size=1000,
+        num_proc=1,
+        desc="Applying Chat Template (train)"
+    )
+    val_dataset = Dataset.from_list(val_list).map(
+        apply_chatml_template,
+        batched=True,
+        batch_size=1000,
+        num_proc=1,
+        desc="Applying Chat Template (val)"
     )
 
     # 6. INITIALIZE SFT TRAINER
@@ -129,8 +145,10 @@ def main():
         warmup_ratio=config["warmup_ratio"],
         logging_steps=config["logging_steps"],
         save_strategy=config["save_strategy"],
+        eval_strategy="no",    # bfloat16 model fills VRAM; eval OOMs on logits.float()
         bf16=config["bf16"],
         gradient_checkpointing=config.get("gradient_checkpointing", True),
+        gradient_checkpointing_kwargs={"use_reentrant": False},
         optim=config.get("optim", "paged_adamw_32bit"),
         report_to="none",
         dataset_text_field="text",
@@ -141,6 +159,7 @@ def main():
     trainer = SFTTrainer(
         model=peft_model,
         train_dataset=train_dataset,
+        eval_dataset=val_dataset,
         processing_class=tokenizer,
         args=training_args,
     )

@@ -4,8 +4,8 @@ library_name: transformers
 model_name: sft_finqa_llama3
 tags:
 - generated_from_trainer
-- trl
 - sft
+- trl
 licence: license
 ---
 
@@ -37,7 +37,7 @@ This model was trained with SFT.
 
 - TRL: 1.2.0
 - Transformers: 5.6.2
-- Pytorch: 2.5.1+cu124
+- Pytorch: 2.6.0+cu124
 - Datasets: 4.8.4
 - Tokenizers: 0.22.2
 

@@ -19,6 +19,8 @@ Results saved to results/eval_scores.csv with partial checkpoints.
 Interrupted runs auto-resume: completed models are skipped on restart.
 """
 import os
+os.environ.setdefault("HF_HOME", "/workspace/.cache/huggingface")
+os.environ.setdefault("TRANSFORMERS_CACHE", "/workspace/.cache/huggingface/hub")
 import sys
 import time
 import yaml
@@ -115,6 +117,7 @@ def generate_response(
             max_new_tokens=config["max_new_tokens"],
             temperature=config["temperature"],
             do_sample=config["temperature"] > 0,
+            repetition_penalty=1.1,
             pad_token_id=tokenizer.eos_token_id,
             use_cache=True,
         )
@@ -142,7 +145,7 @@ def load_prometheus(model_id: str, bnb_config: BitsAndBytesConfig):
 
 def _run_prometheus(model, tokenizer, prompt: str, max_new_tokens: int = 512) -> str:
     """Single Prometheus 2 inference call."""
-    inputs = tokenizer(prompt, return_tensors="pt", truncation=True, max_length=3072)
+    inputs = tokenizer(prompt, return_tensors="pt", truncation=True, max_length=4096)
     input_ids = inputs["input_ids"].to(model.device)
     attention_mask = inputs["attention_mask"].to(model.device)
     with torch.no_grad():
@@ -296,8 +299,8 @@ def main():
                 "model_name":   model_cfg["name"],
                 "sample_id":    i,
                 "ground_truth": ground_truth,
-                "user_prompt":  user_prompt[:600],
-                "response":     response[:1200],
+                "user_prompt":  user_prompt,
+                "response":     response,
             })
 
         all_responses.extend(model_responses)

@@ -106,6 +106,146 @@ Implement evaluation & portfolio packaging:
 
 ---
 
+## Operational Issues & Fixes
+
+### Issue 1 — No Space Left on Device (Container Disk Full)
+
+**Error:**
+```
+RuntimeError: Data processing error: File reconstruction error: IO Error: No space left on device (os error 28)
+Segmentation fault (core dumped)
+```
+
+**Root cause:**
+RunPod containers have a separate 20 GB container disk (`/`) distinct from the network volume (`/workspace`). The HuggingFace model cache defaults to `~/.cache/huggingface/` which lives on the container disk. The Llama-3-8B model weights (~16 GB in safetensors format) cannot fit alongside the OS and Python venv on a 20 GB disk.
+
+**Fix — all Python scripts:**
+Add at the top of every script before any HF imports:
+```python
+os.environ.setdefault("HF_HOME", "/workspace/.cache/huggingface")
+os.environ.setdefault("TRANSFORMERS_CACHE", "/workspace/.cache/huggingface/hub")
+```
+
+**Fix — `scripts/run_eval.sh`:**
+```bash
+export HF_HOME=/workspace/.cache/huggingface
+export TRANSFORMERS_CACHE=/workspace/.cache/huggingface/hub
+```
+The network volume (`/workspace`) has effectively unlimited space on RunPod; all model downloads now land there instead of the container disk.
+
+---
+
+### Issue 2 — GatedRepoError 401 Unauthorized (Missing HF Token)
+
+**Error:**
+```
+huggingface_hub.errors.GatedRepoError: 401 Client Error.
+OSError: You are trying to access a gated repo.
+```
+
+**Root cause:**
+`meta-llama/Meta-Llama-3-8B` is a gated repository. The HuggingFace Hub library authenticates via the environment variable `HF_TOKEN`, but the project `.env` file stores the token under `HF_API_KEY`. The token was never exported to the shell or passed to the Hub library, so all download requests were rejected.
+
+**Fix 1 — `scripts/run_eval.sh`:**
+```bash
+export HF_TOKEN=$(grep '^HF_API_KEY=' .env | cut -d'=' -f2)
+```
+
+**Fix 2 — Python scripts:**
+```python
+hf_token = os.environ.get("HF_TOKEN") or os.environ.get("HF_API_KEY")
+if hf_token:
+    from huggingface_hub import login as hf_login
+    hf_login(token=hf_token, add_to_git_credential=False)
+```
+
+---
+
+### Issue 3 — AttributeError / KeyError: 'shape' during Inference
+
+**Error:**
+```
+KeyError: 'shape'
+AttributeError
+  File "05_llm_judge_eval.py", line 101, in generate_response
+  File "transformers/tokenization_utils_base.py", line 288, in __getattr__
+```
+
+**Root cause:**
+In newer versions of `transformers` (≥4.43), `tokenizer.apply_chat_template(..., return_tensors="pt")` returns a `BatchEncoding` object instead of a plain `torch.Tensor`. Passing it directly to `model.generate()` causes an `AttributeError` when the model tries to access `.shape`.
+
+**Fix — `scripts/05_llm_judge_eval.py`:**
+```python
+result = tokenizer.apply_chat_template(chat, add_generation_prompt=True, return_tensors="pt")
+# Newer transformers returns BatchEncoding; older returns a plain tensor
+input_ids = (result.input_ids if hasattr(result, "input_ids") else result).to(model.device)
+```
+
+---
+
+### Issue 3b — Same BatchEncoding Bug in `generate_data_RLAIF.py`
+
+**Error:**
+```
+TypeError: ones_like(): argument 'input' (position 1) must be Tensor, not BatchEncoding
+```
+
+**Root cause:** Same as Issue 3 — `apply_chat_template(..., return_tensors="pt")` returns `BatchEncoding` in transformers ≥4.43. Affected `generate_candidate()` in `scripts/generate_data_RLAIF.py`.
+
+**Fix:**
+```python
+result = tokenizer.apply_chat_template(chat, add_generation_prompt=True, return_tensors="pt")
+input_ids = (result.input_ids if hasattr(result, "input_ids") else result).to(model.device)
+```
+
+---
+
+### Issue 4 — Missing Attention Mask Warning
+
+**Warning:**
+```
+[transformers] The attention mask is not set and cannot be inferred from input because
+pad token is same as eos token. As a consequence, you may observe unexpected behavior.
+```
+
+**Root cause:**
+Llama-3 uses the same token for both padding and EOS. When `attention_mask` is not passed to `model.generate()`, transformers cannot infer it and falls back to attending over all tokens including padding.
+
+**Fix — all inference scripts:**
+```python
+attention_mask = torch.ones_like(input_ids)
+output_ids = model.generate(input_ids, attention_mask=attention_mask, ...)
+```
+
+---
+
+### Issue 5 — Model Running on CPU Instead of GPU (PyTorch CUDA Version Mismatch)
+
+**Symptom:**
+Inference extremely slow — 1/100 samples not completing after many minutes. `nvidia-smi` showed 0% GPU utilization. bitsandbytes was using `backends/cpu/ops.py`.
+
+**Root cause:**
+The PyTorch installed in the venv (`torch.version.cuda = 13.0`) was compiled for a CUDA version newer than the system driver supports (CUDA 12.4 / driver 550.127.05). `torch.cuda.is_available()` returned `False`, so `device_map="auto"` silently fell back to CPU.
+
+**Diagnosis:**
+```bash
+nvidia-smi   # check driver / CUDA version
+python -c "import torch; print(torch.cuda.is_available(), torch.version.cuda)"
+```
+
+**Fix — reinstall PyTorch matching the system CUDA driver:**
+```bash
+uv pip install torch torchvision torchaudio \
+    --index-url https://download.pytorch.org/whl/cu124 \
+    --force-reinstall
+uv pip install "typing_extensions>=4.13.0" --upgrade
+```
+After reinstall: `CUDA available: True`, `GPU: NVIDIA GeForce RTX 4090`.
+
+**Note for future RunPod pods:** always verify `torch.cuda.is_available()` before launching long jobs. Match the `cuXXX` wheel to the CUDA version shown in `nvidia-smi`.
+
+---
+
 ## References
 - Zheng et al. (2023) — "Judging LLM-as-a-Judge" (MT-Bench paper)
 - Rafailov et al. (2023) — "Direct Preference Optimization"

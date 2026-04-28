@@ -11,7 +11,7 @@ echo "Starting Evaluation Job on Node: $HOSTNAME"
 echo "Allocated GPUs: $CUDA_VISIBLE_DEVICES"
 
 # UPDATE: set this to your project root on the cluster
-cd ~/workspace/Model_alignment_FinQA
+cd /workspace/Model_alignment_FinQA
 
 source .venv/bin/activate
 #conda activate post-training

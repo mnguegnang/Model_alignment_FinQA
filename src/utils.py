@@ -78,7 +78,7 @@ For the year ended December 31, 2020, total automotive revenue increased to \$31
 
     # Pure PyTorch Generation ( to bypasses pipeline wrappers and warnings)
     with torch.no_grad():
-        output = model.generate(
+        output_ids = model.generate(
             **inputs,
             max_new_tokens=1024,
             max_length=None,            # Explicitly disables the 20-token default
@@ -87,6 +87,10 @@ For the year ended December 31, 2020, total automotive revenue increased to \$31
             pad_token_id=tokenizer.eos_token_id,
             use_cache=True              # Speeds up generation via KV-Caching
         )
+
+    # Decode only the newly generated tokens (exclude the prompt)
+    new_tokens = output_ids[0][inputs["input_ids"].shape[1]:]
+    output = tokenizer.decode(new_tokens, skip_special_tokens=True)
 
     try:
         # Standardize tags

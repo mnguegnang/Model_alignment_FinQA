@@ -15,6 +15,8 @@ Memory requirement for merge:
   Defaults to CPU for maximum compatibility.
 """
 import os
+os.environ.setdefault("HF_HOME", "/workspace/.cache/huggingface")
+os.environ.setdefault("TRANSFORMERS_CACHE", "/workspace/.cache/huggingface/hub")
 import sys
 import yaml
 import torch
@@ -31,9 +33,9 @@ from src.data_formatting import apply_llama3_chat_template
 def main():
     load_dotenv()
 
-    hf_token = os.environ.get("HF_TOKEN")
+    hf_token = os.environ.get("HF_TOKEN") or os.environ.get("HF_API_KEY")
     if not hf_token:
-        raise EnvironmentError("HF_TOKEN not set in .env — required to push to HF Hub.")
+        raise EnvironmentError("HF_TOKEN or HF_API_KEY not set in .env — required to push to HF Hub.")
 
     with open("configs/eval_config.yaml") as f:
         config = yaml.safe_load(f)

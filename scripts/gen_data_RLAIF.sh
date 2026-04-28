@@ -1,25 +1,38 @@
 #!/bin/bash
-#SBATCH --job-name=rlaif_data            # Name of the job
-#SBATCH --output=logs/rlaif_data_%j.log    # Save output (with job ID %j)
-#SBATCH --error=logs/rlaif_data_error_%j.log        # Save errors
-#SBATCH --gres=gpu:3                         # Request exactly 3 A100 GPUs
-#SBATCH --cpus-per-task=24                   # Request 24 CPU cores for fast data processing
-#SBATCH --mem=50G                           # Request 50GB RAM 
-#SBATCH --time=12:00:00                      # 4 Hours limit (should take much less than thiscddddd)
+# gen_data_RLAIF.sh — RLAIF preference data generation (RunPod single-GPU).
+#
+# Two-pass pipeline:
+#   Pass 1: SFT model generates two candidates per real FinQA train sample
+#   Pass 2: Zephyr-7B-β annotates each pair with a pairwise rubric
+#
+# Output: data/finqa_dpo_dataset_rlaif.jsonl
+# Usage:  bash scripts/gen_data_RLAIF.sh
 
-echo "Starting Multi-GPU SFT Job on Node: $HOSTNAME"
-echo "Allocated GPUs: $CUDA_VISIBLE_DEVICES"
+set -e
 
-# Ensure we are always in the project root so relative paths resolve correctly
-cd /home/math/nguegnang/model-aligment/model-alignment-finance
+cd /workspace/Model_alignment_FinQA
 
-# Load the cluster environment
-source ~/miniconda3/bin/activate
-conda activate post-training
+source .venv/bin/activate
 
-mkdir -p logs
+export HF_HOME=/workspace/.cache/huggingface
+export TRANSFORMERS_CACHE=/workspace/.cache/huggingface/hub
+export HF_TOKEN=$(grep '^HF_API_KEY=' .env | cut -d'=' -f2)
+export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 
-# run code directly as it already parallelizes across multiple GPUs
-python scripts/generate_data_RLAIF.py
+mkdir -p logs data
 
-echo "Multi-GPU Distributed Job Finished Successfully!"
+echo "============================================================"
+echo "  RLAIF Preference Data Generation"
+echo "  SFT candidates → Zephyr-7B-β pairwise annotation"
+echo "============================================================"
+
+python scripts/generate_data_RLAIF.py 2>&1 | tee logs/rlaif_data.log
+
+if [ ! -f "data/finqa_dpo_dataset_rlaif.jsonl" ]; then
+    echo "ERROR: output file not found. Check logs/rlaif_data.log."
+    exit 1
+fi
+
+echo ""
+echo "Done. Dataset: data/finqa_dpo_dataset_rlaif.jsonl"
+echo "Line count: $(wc -l < data/finqa_dpo_dataset_rlaif.jsonl)"

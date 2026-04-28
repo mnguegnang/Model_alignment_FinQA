@@ -9,10 +9,10 @@ use_peft: true
 lora_r: 16
 lora_alpha: 32
 lora_dropout: 0.05
-lora_target_modules: ["q_proj", "v_proj", "k_proj", "o_proj"]
+lora_target_modules: ["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"]  # Hu et al. 2022; Dettmers et al. 2023 (QLoRA): MLP layers critical for reasoning tasks
 
 # Training Hyperparameters (single RTX 4090 — 24 GB VRAM)
-num_train_epochs: 3              # Train on the FULL dataset 3 times
+num_train_epochs: 2              # Train on the FULL dataset 2 times
 per_device_train_batch_size: 1   # 1 sample per GPU (was 4 × 3 GPUs)
 gradient_accumulation_steps: 48  # Effective batch size = 1 × 1 GPU × 48 = 48 (unchanged)
 learning_rate: 2.0e-4

@@ -78,6 +78,8 @@ echo "  Step 4/4 — Git commit and push"
 echo "============================================================"
 
 git add \
+    scripts/generate_data_RLAIF.py \
+    scripts/gen_data_RLAIF.sh \
     scripts/02_run_sft.py \
     scripts/03_run_dpo.py \
     scripts/04_merge_adapters.py \
@@ -90,6 +92,7 @@ git add \
     configs/sft_config.yaml \
     configs/dpo_config.yaml \
     configs/eval_config.yaml \
+    src/utils.py \
     src/metrics.py \
     Project_notes.md \
     results/eval_scores.csv \

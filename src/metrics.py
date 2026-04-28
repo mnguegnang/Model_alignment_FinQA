@@ -151,6 +151,52 @@ def parse_prometheus_response(text: str) -> int:
     return -1
 
 
+# ── Zephyr pairwise annotation rubric ────────────────────────────────────────
+# Format: Tunstall et al. 2023 (Zephyr paper, §3) — pairwise comparison prompt
+# used to produce (chosen, rejected) labels from two SFT candidate responses.
+# Deliberately separate from the Prometheus ABS rubric to avoid circularity
+# (Zheng et al. 2023, MT-Bench §5).
+
+def build_zephyr_pairwise_prompt(finqa_prompt: str, response_a: str, response_b: str) -> str:
+    """
+    Pairwise annotation prompt for Zephyr-7B-β.
+    Returns a string ready to be wrapped in the Zephyr chat template.
+    """
+    return f"""You are a financial AI annotator. Your task is to evaluate two candidate \
+responses to a financial question and determine which is better.
+
+A better response:
+- Uses ONLY information present in the provided financial context (no hallucinated numbers or facts)
+- Applies correct numerical reasoning and calculations
+- Provides clear step-by-step reasoning before stating the final answer
+- If the question cannot be answered from the context, correctly states that instead of fabricating an answer
+
+[FINANCIAL CONTEXT AND QUESTION]
+{finqa_prompt}
+
+[RESPONSE A]
+{response_a}
+
+[RESPONSE B]
+{response_b}
+
+Briefly explain your reasoning in 1-2 sentences, then state your final answer on a new line \
+as exactly "WINNER: A" or "WINNER: B".
+
+Reasoning:"""
+
+
+def parse_zephyr_winner(text: str) -> str | None:
+    """
+    Extracts 'A' or 'B' from Zephyr's pairwise output.
+    Looks for 'WINNER: A/B'; returns None on parse failure.
+    """
+    match = re.search(r"WINNER:\s*([AB])", text, re.IGNORECASE)
+    if match:
+        return match.group(1).upper()
+    return None
+
+
 # ── Shared summary ────────────────────────────────────────────────────────────
 
 def compute_summary_stats(df: pd.DataFrame) -> dict:

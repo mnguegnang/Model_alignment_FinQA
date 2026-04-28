@@ -1,4 +1,6 @@
 import os
+os.environ.setdefault("HF_HOME", "/workspace/.cache/huggingface")
+os.environ.setdefault("TRANSFORMERS_CACHE", "/workspace/.cache/huggingface/hub")
 os.environ["TOKENIZERS_PARALLELISM"] = "false"
 import yaml
 import torch
@@ -8,8 +10,10 @@ from peft import PeftModel
 from trl import DPOTrainer, DPOConfig
 
 def main():
-    # 1. Multi-GPU DDP Setup (The LOCAL_RANK trick)
-    local_rank = int(os.environ.get("LOCAL_RANK", 0))
+    # 1. GPU setup — use DDP only when launched via torchrun with multiple GPUs
+    num_gpus = torch.cuda.device_count()
+    is_distributed = "LOCAL_RANK" in os.environ and num_gpus > 1
+    local_rank = int(os.environ.get("LOCAL_RANK", 0)) if is_distributed else 0
     torch.cuda.set_device(local_rank)
 
     # Only let Process 0 print standard logs to keep the console clean
@@ -22,7 +26,10 @@ def main():
         config = yaml.safe_load(f)
 
     if local_rank == 0:
-        print(f"Initializing DPO Training across {torch.cuda.device_count()} GPUs...")
+        if is_distributed:
+            print(f"Initializing DPO Training (Distributed Data Parallel) across {num_gpus} GPUs...")
+        else:
+            print(f"Initializing DPO Training (single GPU: {torch.cuda.get_device_name(0)})...")
 
     # 3. Load Dataset
     if local_rank == 0:
@@ -86,11 +93,12 @@ def main():
         bnb_4bit_use_double_quant=config["bnb_4bit_use_double_quant"],
     )
 
-    # 7. Load Base Model STRICTLY to this process's assigned GPU
+    # 7. Load Base Model — pin to assigned rank in DDP, let HF pick for single GPU
+    device_map = {"": local_rank} if is_distributed else "auto"
     base_model = AutoModelForCausalLM.from_pretrained(
         config["base_model_id"],
         quantization_config=bnb_config,
-        device_map={"" : local_rank}  # CRITICAL DDP FIX
+        device_map=device_map,
     )
 
     # 8. Inject SFT Adapter
@@ -129,7 +137,8 @@ def main():
 
     # 11. Start Alignment!
     if local_rank == 0:
-        print("Starting DPO Alignment Training (Distributed Data Parallel)...")
+        mode = f"DDP across {num_gpus} GPUs" if is_distributed else "single GPU"
+        print(f"Starting DPO Alignment Training ({mode})...")
     dpo_trainer.train()
 
     # 12. Save the final aligned model — absolute path ensures save lands on /workspace

@@ -4,8 +4,8 @@ library_name: transformers
 model_name: dpo_finqa_llama3_aligned
 tags:
 - generated_from_trainer
-- trl
 - dpo
+- trl
 licence: license
 ---
 

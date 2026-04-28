@@ -25,8 +25,22 @@ _PALETTE = {
 }
 _MODEL_ORDER = ["Base (Llama-3-8B)", "SFT", "SFT+DPO"]
 
-_SFT_STATE  = "models/sft_finqa_llama3/checkpoint-393/trainer_state.json"
-_DPO_STATE  = "models/dpo_finqa_llama3_aligned/checkpoint-38/trainer_state.json"
+_SFT_DIR = "models/sft_finqa_llama3"
+_DPO_DIR = "models/dpo_finqa_llama3_aligned"
+
+
+def _latest_trainer_state(model_dir: str) -> str:
+    """Return trainer_state.json from the highest-numbered checkpoint dir."""
+    checkpoints = sorted(
+        Path(model_dir).glob("checkpoint-*/trainer_state.json"),
+        key=lambda p: int(p.parent.name.split("-")[1]),
+    )
+    if not checkpoints:
+        raise FileNotFoundError(
+            f"No checkpoint with trainer_state.json found in '{model_dir}'. "
+            "Run training first."
+        )
+    return str(checkpoints[-1])
 
 
 # ── Figure 1: Evaluation scores ───────────────────────────────────────────────
@@ -100,9 +114,13 @@ def _label_bars(ax, bars, values, fmt: str) -> None:
 # ── Figure 2: Training curves ─────────────────────────────────────────────────
 
 def plot_training_curves(save_dir: Path) -> None:
-    with open(_SFT_STATE) as f:
+    sft_state = _latest_trainer_state(_SFT_DIR)
+    dpo_state = _latest_trainer_state(_DPO_DIR)
+    print(f"Using SFT state:  {sft_state}")
+    print(f"Using DPO state:  {dpo_state}")
+    with open(sft_state) as f:
         sft = json.load(f)
-    with open(_DPO_STATE) as f:
+    with open(dpo_state) as f:
         dpo = json.load(f)
 
     sft_logs = sft["log_history"]
