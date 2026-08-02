@@ -4,11 +4,25 @@ RLAIF preference data generation — two-pass architecture.
 Pass 1 — Candidate Generation (SFT model):
   Loads the fine-tuned SFT model and generates two candidate responses per
   real FinQA training sample at different temperatures (0.3 and 0.9),
-  producing diverse but in-distribution response pairs.
+  producing diverse but in-distribution response pairs. Generation stops at
+  <|eot_id|> and candidates are truncated at the first </answer> — without
+  this, ~100% of candidates contained degenerate runaway continuations and
+  DPO was trained to prefer never-terminating outputs.
 
 Pass 2 — Pairwise Annotation (Zephyr-7B-β):
   Loads Zephyr-7B-β and uses a pairwise rubric to determine which candidate
-  is preferred for each sample. Produces (prompt, chosen, rejected) triples.
+  is preferred for each sample. Each pair is judged TWICE with the response
+  order swapped; only order-consistent verdicts are kept (position-bias
+  mitigation — Zheng et al. 2023, §3.2 report judges favour position A in
+  up to ~75% of ties). Produces (prompt, chosen, rejected) triples.
+
+Refusal pairs (REFUSAL_PAIR_FRACTION of samples):
+  A slice of samples is converted to *unanswerable* prompts by deleting the
+  gold evidence from the context (SQuAD 2.0-style augmentation). For those,
+  chosen = the verbatim refusal phrase and rejected = the SFT model's
+  confident fabricated answer. This is the training signal that actually
+  teaches faithful refusal — the previous RLAIF dataset contained zero
+  refusal pairs, so DPO could not have learned it.
 
 Methodology:
   - Tunstall et al. 2023 (Zephyr, §3): pairwise RLAIF on real task prompts
@@ -28,7 +42,6 @@ os.environ.setdefault("TRANSFORMERS_CACHE", "/workspace/.cache/huggingface/hub")
 import sys
 import json
 import random
-import re
 import requests
 import torch
 from difflib import SequenceMatcher
@@ -39,8 +52,12 @@ from peft import PeftModel
 from dotenv import load_dotenv
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
-from src.data_formatting import format_finqa_to_prompt
-from src.metrics import build_zephyr_pairwise_prompt, parse_zephyr_winner
+from src.data_formatting import format_finqa_to_prompt, make_unanswerable
+from src.generation import get_stop_token_ids, truncate_response, REFUSAL_PHRASE
+from src.metrics import (
+    build_zephyr_pairwise_prompt, parse_zephyr_winner,
+    resolve_position_swapped, is_refusal,
+)
 
 # ── Config ────────────────────────────────────────────────────────────────────
 FINQA_TRAIN_URL    = "https://raw.githubusercontent.com/czyssrs/FinQA/main/dataset/train.json"
@@ -48,6 +65,7 @@ BASE_MODEL_ID      = "meta-llama/Meta-Llama-3-8B"
 SFT_ADAPTER_PATH   = "./models/sft_finqa_llama3_final"
 ZEPHYR_MODEL_ID    = "HuggingFaceH4/zephyr-7b-beta"
 NUM_SAMPLES        = 1800
+REFUSAL_PAIR_FRACTION = 0.3   # fraction of samples converted to unanswerable refusal pairs
 OUTPUT_PATH        = "./data/finqa_dpo_dataset_rlaif.jsonl"
 SIMILARITY_THRESHOLD = 0.85   # discard pairs more similar than this — Bai et al. 2022
 SEED               = 42
@@ -136,14 +154,18 @@ def generate_candidate(
             temperature=temperature,
             do_sample=temperature > 0,
             repetition_penalty=1.1,
+            # Stop at <|eot_id|> (turn end) — without this the model runs past
+            # its answer and every candidate carries a degenerate runaway tail.
+            eos_token_id=get_stop_token_ids(tokenizer),
             pad_token_id=tokenizer.eos_token_id,
             use_cache=True,
         )
     new_tokens = output_ids[0][input_ids.shape[1]:]
-    return tokenizer.decode(new_tokens, skip_special_tokens=True)
+    decoded = tokenizer.decode(new_tokens, skip_special_tokens=True)
+    return truncate_response(decoded)
 
 
-def annotate_with_zephyr(
+def _zephyr_verdict(
     model,
     tokenizer: AutoTokenizer,
     finqa_prompt: str,
@@ -151,7 +173,7 @@ def annotate_with_zephyr(
     response_b: str,
 ) -> str | None:
     """
-    Calls Zephyr-7B-β with the pairwise rubric (build_zephyr_pairwise_prompt).
+    One Zephyr-7B-β call with the pairwise rubric (build_zephyr_pairwise_prompt).
     Returns 'A', 'B', or None on parse failure.
     Greedy decoding for deterministic, reproducible annotation labels.
     """
@@ -176,6 +198,24 @@ def annotate_with_zephyr(
     return parse_zephyr_winner(text)
 
 
+def annotate_with_zephyr(
+    model,
+    tokenizer: AutoTokenizer,
+    finqa_prompt: str,
+    response_a: str,
+    response_b: str,
+) -> str | None:
+    """
+    Position-bias-mitigated pairwise annotation (Zheng et al. 2023, §3.2):
+    judge (A, B) and (B, A), keep only order-consistent verdicts.
+    Returns 'A'/'B' referring to the ORIGINAL order, or None when the two
+    verdicts disagree (position-biased tie) or either parse fails.
+    """
+    verdict_original = _zephyr_verdict(model, tokenizer, finqa_prompt, response_a, response_b)
+    verdict_swapped  = _zephyr_verdict(model, tokenizer, finqa_prompt, response_b, response_a)
+    return resolve_position_swapped(verdict_original, verdict_swapped)
+
+
 def is_too_similar(a: str, b: str, threshold: float = SIMILARITY_THRESHOLD) -> bool:
     """
     Filters near-identical pairs whose preference signal is too weak for DPO.
@@ -196,11 +236,15 @@ def main():
         from huggingface_hub import login as hf_login
         hf_login(token=hf_token, add_to_git_credential=False)
 
-    # 1. Sample real FinQA training examples (same distribution as SFT)
+    # 1. Sample real FinQA training examples (same distribution as SFT).
+    #    A REFUSAL_PAIR_FRACTION slice becomes unanswerable refusal pairs.
     print("Downloading FinQA train split...")
     train_data = requests.get(FINQA_TRAIN_URL, timeout=30).json()
     samples = random.sample(train_data, min(NUM_SAMPLES, len(train_data)))
-    print(f"Sampled {len(samples)} real FinQA examples.")
+    n_refusal = int(len(samples) * REFUSAL_PAIR_FRACTION)
+    refusal_samples, pair_samples = samples[:n_refusal], samples[n_refusal:]
+    print(f"Sampled {len(samples)} real FinQA examples "
+          f"({len(pair_samples)} RLAIF pairs, {len(refusal_samples)} refusal pairs).")
 
     bnb_config = build_bnb_config()
 
@@ -209,11 +253,13 @@ def main():
     # high (0.9) for diverse/risky response — maximises the chance of a
     # meaningful quality gap for Zephyr to distinguish.
     candidates: list[dict] = []
+    refusal_pairs: list[dict] = []
+    skipped_already_refused = 0
 
     sft_model, sft_tokenizer = load_sft_model(BASE_MODEL_ID, SFT_ADAPTER_PATH, bnb_config)
 
-    print(f"\n[Pass 1] Generating candidate pairs for {len(samples)} real FinQA samples...")
-    for i, sample in tqdm(enumerate(samples), total=len(samples), desc="Generating"):
+    print(f"\n[Pass 1] Generating candidate pairs for {len(pair_samples)} real FinQA samples...")
+    for i, sample in tqdm(enumerate(pair_samples), total=len(pair_samples), desc="Generating"):
         prompt = format_finqa_to_prompt(sample)
         try:
             resp_a = generate_candidate(sft_model, sft_tokenizer, prompt, temperature=0.3)
@@ -222,8 +268,33 @@ def main():
         except torch.cuda.OutOfMemoryError:
             print(f"  OOM at sample {i} — skipping.")
 
+    # ── Pass 1b: Refusal pairs from evidence-stripped prompts ────────────────
+    # chosen = verbatim refusal; rejected = the model's own confident answer to
+    # a question whose evidence was deleted (a real, in-distribution
+    # hallucination). If the model already refuses, there is no preference
+    # signal to learn — skip.
+    print(f"\n[Pass 1b] Generating refusal pairs for {len(refusal_samples)} evidence-stripped samples...")
+    for i, sample in tqdm(enumerate(refusal_samples), total=len(refusal_samples), desc="Refusals"):
+        stripped = make_unanswerable(sample)
+        if stripped is None:
+            continue
+        prompt = format_finqa_to_prompt(stripped)
+        try:
+            fabricated = generate_candidate(sft_model, sft_tokenizer, prompt, temperature=0.7)
+        except torch.cuda.OutOfMemoryError:
+            print(f"  OOM at refusal sample {i} — skipping.")
+            continue
+        if is_refusal(fabricated):
+            skipped_already_refused += 1
+            continue
+        refusal_pairs.append({
+            "prompt": prompt,
+            "chosen": REFUSAL_PHRASE,
+            "rejected": fabricated,
+        })
+
     unload(sft_model)
-    print(f"Generated {len(candidates)} candidate pairs.")
+    print(f"Generated {len(candidates)} candidate pairs + {len(refusal_pairs)} refusal pairs.")
 
     # ── Pass 2: Pairwise annotation with Zephyr-7B-β ─────────────────────────
     zephyr_model, zephyr_tokenizer = load_zephyr(ZEPHYR_MODEL_ID, bnb_config)
@@ -232,7 +303,8 @@ def main():
     skipped_similar = 0
     skipped_parse   = 0
 
-    print(f"\n[Pass 2] Annotating {len(candidates)} pairs with Zephyr-7B-β...")
+    print(f"\n[Pass 2] Annotating {len(candidates)} pairs with Zephyr-7B-β "
+          "(2 calls/pair: position-swapped)...")
     for item in tqdm(candidates, desc="Annotating"):
         # Cheap pre-filter: discard near-identical pairs before calling Zephyr
         if is_too_similar(item["response_a"], item["response_b"]):
@@ -255,7 +327,10 @@ def main():
 
     unload(zephyr_model)
 
-    # ── Save ──────────────────────────────────────────────────────────────────
+    # ── Save (annotated pairs + refusal pairs, shuffled) ─────────────────────
+    dataset.extend(refusal_pairs)
+    random.shuffle(dataset)
+
     output_path = Path(OUTPUT_PATH)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     with open(output_path, "w") as f:
@@ -263,8 +338,11 @@ def main():
             f.write(json.dumps(row) + "\n")
 
     print(f"\nSaved {len(dataset)} preference pairs → {output_path}")
-    print(f"  Skipped (too similar):  {skipped_similar}")
-    print(f"  Skipped (parse failure): {skipped_parse}")
+    print(f"  Annotated RLAIF pairs:            {len(dataset) - len(refusal_pairs)}")
+    print(f"  Refusal pairs:                    {len(refusal_pairs)}")
+    print(f"  Skipped (too similar):            {skipped_similar}")
+    print(f"  Skipped (inconsistent/parse):     {skipped_parse}")
+    print(f"  Skipped (model already refused):  {skipped_already_refused}")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,17 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(nvidia-smi --query-gpu=name,memory.total --format=csv,noheader)",
+      "Bash(curl -sL --max-time 60 -o finqa_test.json https://raw.githubusercontent.com/czyssrs/FinQA/main/dataset/test.json)",
+      "Bash(bash -n scripts/run_eval.sh scripts/run_dpo.sh scripts/run_sft.sh)",
+      "Bash(./dspy-venv/bin/pip install *)",
+      "Bash(./dspy-venv/bin/python -c \"import dspy; print\\('dspy', dspy.__version__\\)\")",
+      "Bash(./dspy-venv/bin/python test_dspy.py)",
+      "Bash(/tmp/claude-1000/-home-nguegnang-Documents-Industrial-projects-FMAP-projet-model-alignment-finance/0cd22c0c-7cfd-4ceb-b7b8-7c7a51157210/scratchpad/dspy-venv/bin/python scripts/08_dspy_optimize.py --task-lm groq/llama-3.1-8b-instant --eval-only --dev-size 5 --train-size 5 --refusal-fraction 0.4 --num-threads 1)",
+      "Bash(grep -Ev \"it/s|^$\")",
+      "Bash(/tmp/claude-1000/-home-nguegnang-Documents-Industrial-projects-FMAP-projet-model-alignment-finance/0cd22c0c-7cfd-4ceb-b7b8-7c7a51157210/scratchpad/dspy-venv/bin/python /tmp/claude-1000/-home-nguegnang-Documents-Industrial-projects-FMAP-projet-model-alignment-finance/0cd22c0c-7cfd-4ceb-b7b8-7c7a51157210/scratchpad/test_dspy.py)",
+      "Bash(echo \"exit=$?\")",
+      "Bash(/tmp/claude-1000/-home-nguegnang-Documents-Industrial-projects-FMAP-projet-model-alignment-finance/0cd22c0c-7cfd-4ceb-b7b8-7c7a51157210/scratchpad/dspy-venv/bin/python /tmp/claude-1000/-home-nguegnang-Documents-Industrial-projects-FMAP-projet-model-alignment-finance/0cd22c0c-7cfd-4ceb-b7b8-7c7a51157210/scratchpad/test_judge_calibration.py)"
+    ]
+  }
+}

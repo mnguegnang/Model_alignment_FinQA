@@ -1,10 +1,13 @@
 # scripts/06_visualize_results.py
 """
-Generates two figures from evaluation artifacts:
-  1. eval_scores_chart.png  — bar charts: Faithfulness, Reasoning Accuracy, Hallucination Rate
-  2. training_curves.png    — SFT loss/accuracy + DPO loss/reward curves from trainer_state.json
+Generates figures from evaluation artifacts:
+  1. eval_scores_chart.png   — bar charts: Faithfulness, Reasoning Accuracy, Hallucination Rate
+  2. exact_match_chart.png   — deterministic metrics (exact match, grounding hallucination,
+                               refusal recall) with 95% bootstrap CIs — requires
+                               results/exact_match_scores.csv from 07_exact_match_eval.py
+  3. training_curves.png     — SFT loss/accuracy + DPO loss/reward curves from trainer_state.json
 
-Run after 05_llm_judge_eval.py has produced results/eval_scores.csv.
+Run after 05_llm_judge_eval.py (and ideally 07_exact_match_eval.py).
 """
 import json
 import sys
@@ -15,7 +18,7 @@ import matplotlib.ticker as mticker
 from pathlib import Path
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
-from src.metrics import compute_summary_stats
+from src.metrics import compute_summary_stats, bootstrap_ci
 
 # Consistent color palette across all charts
 _PALETTE = {
@@ -57,9 +60,10 @@ def plot_eval_scores(df: pd.DataFrame, save_dir: Path) -> None:
     hall_rates   = [summary[m]["hallucination_rate_pct"]   for m in models]
 
     fig, axes = plt.subplots(1, 3, figsize=(16, 5))
+    n_samples = max(s["n_samples"] for s in summary.values()) if summary else 0
     fig.suptitle(
         "LLM-as-a-Judge Evaluation — Base vs SFT vs SFT+DPO\n"
-        "Judge: Llama-3.3-70B via Groq  |  n=100 FinQA test samples  |  Zheng et al. (2023)",
+        f"Judge: Prometheus 2 (7B, local 4-bit)  |  n={n_samples} FinQA test samples  |  Kim et al. (2024)",
         fontsize=11, fontweight="bold", y=1.02,
     )
 
@@ -111,7 +115,63 @@ def _label_bars(ax, bars, values, fmt: str) -> None:
         )
 
 
-# ── Figure 2: Training curves ─────────────────────────────────────────────────
+# ── Figure 2: Deterministic metrics (07_exact_match_eval.py) ─────────────────
+
+def plot_exact_match(scores_path: Path, save_dir: Path) -> None:
+    df = pd.read_csv(scores_path)
+    models = [m for m in _MODEL_ORDER if m in df["model_name"].unique()]
+    colors = [_PALETTE.get(m, "#95a5a6") for m in models]
+
+    panels = [
+        ("exact_match",  "answerable",   "Exact Match vs FinQA exe_ans\n(↑ higher is better)"),
+        ("hallucinated", None,           "Hallucination (ungrounded citations)\n(↓ lower is better)"),
+        ("refused",      "unanswerable", "Refusal Recall (unanswerable split)\n(↑ higher is better)"),
+    ]
+    # Drop the refusal panel when the responses predate the unanswerable split
+    panels = [
+        p for p in panels
+        if p[1] != "unanswerable" or (df["question_type"] == "unanswerable").any()
+    ]
+
+    fig, axes = plt.subplots(1, len(panels), figsize=(5.5 * len(panels), 5))
+    axes = [axes] if len(panels) == 1 else list(axes)
+    fig.suptitle(
+        "Deterministic Evaluation — exact match & grounding (95% bootstrap CI)\n"
+        "Primary metric: FinQA execution-answer accuracy (Chen et al. 2021)",
+        fontsize=11, fontweight="bold", y=1.02,
+    )
+
+    for ax, (col, qtype, title) in zip(axes, panels):
+        sub = df if qtype is None else df[df["question_type"] == qtype]
+        means, err_lo, err_hi = [], [], []
+        for m in models:
+            vals = sub[sub["model_name"] == m][col].astype(float)
+            mean = vals.mean() * 100 if len(vals) else 0.0
+            lo, hi = bootstrap_ci(vals)
+            means.append(mean)
+            err_lo.append(mean - lo * 100)
+            err_hi.append(hi * 100 - mean)
+        bars = ax.bar(models, means, yerr=[err_lo, err_hi], color=colors, capsize=5,
+                      edgecolor="white", linewidth=1.5)
+        ax.set_title(title, fontweight="bold")
+        ax.set_ylabel("Rate (%)")
+        ax.set_ylim(0, 105)
+        ax.yaxis.set_major_formatter(mticker.PercentFormatter())
+        _label_bars(ax, bars, means, fmt="{:.1f}%")
+        ax.set_xticks(range(len(models)))
+        ax.set_xticklabels(models, rotation=12, ha="right", fontsize=9)
+        ax.spines["top"].set_visible(False)
+        ax.spines["right"].set_visible(False)
+        ax.grid(axis="y", alpha=0.3, linestyle="--")
+
+    plt.tight_layout()
+    out = save_dir / "exact_match_chart.png"
+    plt.savefig(out, dpi=150, bbox_inches="tight")
+    plt.close()
+    print(f"Exact-match chart saved → {out}")
+
+
+# ── Figure 3: Training curves ─────────────────────────────────────────────────
 
 def plot_training_curves(save_dir: Path) -> None:
     sft_state = _latest_trainer_state(_SFT_DIR)
@@ -195,7 +255,18 @@ def main():
     print(valid.groupby("model_name")[["faithfulness", "reasoning_accuracy"]].describe().round(2))
 
     plot_eval_scores(df, results_dir)
-    plot_training_curves(results_dir)
+
+    exact_match_path = results_dir / "exact_match_scores.csv"
+    if exact_match_path.exists():
+        plot_exact_match(exact_match_path, results_dir)
+    else:
+        print(f"({exact_match_path} not found — run 07_exact_match_eval.py "
+              "to add the deterministic-metrics chart.)")
+
+    try:
+        plot_training_curves(results_dir)
+    except FileNotFoundError as e:
+        print(f"(Skipping training curves: {e})")
 
     print("\nAll visualizations saved to results/")
 

@@ -3,10 +3,21 @@
 # Model & Paths
 base_model_id: "meta-llama/Meta-Llama-3-8B"
 sft_adapter_path: "./models/sft_finqa_llama3_final"
+# SFT adapter merged into the base — created automatically by 03_run_dpo.py
+# (or via --merge-only). This is both the DPO base and the DPO reference
+# policy: with ref_model=None TRL disables the fresh adapter to compute
+# reference log-probs, which must yield the SFT policy (Rafailov et al. 2023).
+sft_merged_path: "./models/llama3-8b-finqa-sft-merged"
 dataset_path: "./data/finqa_dpo_dataset_rlaif.jsonl"
 output_dir: "./models/dpo_finqa_llama3_aligned"
 final_output_dir: "./models/dpo_finqa_llama3_aligned_final"
 hf_hub_repo: "G-Maxime-N/llama3-8b-finqa-dpo"
+
+# Fresh LoRA adapter trained by DPO on top of the merged SFT model
+lora_r: 16
+lora_alpha: 32
+lora_dropout: 0.05
+lora_target_modules: ["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"]
 
 # 4-bit Quantization (BitsAndBytes)
 load_in_4bit: true
@@ -15,11 +26,11 @@ bnb_4bit_compute_dtype: "bfloat16"
 bnb_4bit_use_double_quant: false
 
 # DPO Training Hyperparameters
-beta: 0.3                        # DPO regularisation — Rafailov et al. 2023 recommend 0.1-0.5; 0.3 for small datasets
+beta: 0.1                        # DPO regularisation — Rafailov et al. 2023 default; Zephyr uses 0.1
 num_train_epochs: 1
 per_device_train_batch_size: 1   # 1 sample per GPU (was 4 × 3 GPUs; single RTX 4090)
 gradient_accumulation_steps: 48  # Effective batch size = 1 × 1 GPU × 48 = 48 (unchanged)
-learning_rate: 5.0e-6            # Tunstall et al. 2023 (Zephyr) use 5e-7; 5e-6 safe midpoint for 7B DPO
+learning_rate: 5.0e-6            # LoRA-DPO rate (TRL examples: 5e-6); full-model DPO (Zephyr) uses 5e-7 — the adapter here is freshly initialised, so the full-model rate would barely move it
 optim: "paged_adamw_32bit"
 logging_steps: 10
 bf16: true                       # Native A100 Tensor Cores

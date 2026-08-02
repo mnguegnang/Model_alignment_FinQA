@@ -2,7 +2,9 @@
 torch>=2.4.0
 transformers>=4.46.0
 peft==0.18.1
-trl>=0.12.0
+trl>=0.17.0        # completion_only_loss (prompt-masked SFT) requires >=0.17
+numpy>=1.26.0
+scikit-learn>=1.3  # train_test_split in 02_run_sft.py (was missing from this file)
 accelerate>=1.0.0
 bitsandbytes>=0.44.0
 datasets>=3.0.0
@@ -13,6 +15,9 @@ tokenizers>=0.20.0
 
 # Evaluation
 groq>=0.13.0
+dspy>=3.0.0        # prompt optimisation as a program (scripts/08_dspy_optimize.py)
+# vllm>=0.6.0      # optional: OpenAI-compatible serving of the local model for DSPy
+#                    (GPU-only; install on the RunPod pod, not locally)
 
 # Utilities
 pyyaml>=6.0

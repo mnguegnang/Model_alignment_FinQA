@@ -38,10 +38,11 @@ Loading: `PeftModel.from_pretrained(base_model, "models/dpo_finqa_llama3_aligned
 No adapter stacking required.
 
 ### Known Issues / Latent Bugs
-- **`src/utils.py` line 92:** `output.replace(...)` is called on a `torch.Tensor` returned by `model.generate()`.
-  This would raise `AttributeError` at runtime. The 1,800-sample dataset was generated with a prior version of
-  the script. The data is valid; the script has a latent regression. **Not fixed in Phase 4** — the data
-  already exists and the script is not used downstream.
+- ~~**`src/utils.py` line 92:** `output.replace(...)` called on a `torch.Tensor`~~ — **stale**: the current
+  code decodes to `str` before `.replace()`; no bug exists. (`src/utils.py` is legacy — the RLAIF pipeline
+  in `scripts/generate_data_RLAIF.py` replaced it.)
+- See **Phase 5 (2026-07-12)** below for the stop-token bug that invalidated the original evaluation
+  and DPO dataset, and its fix.
 
 ### Empty Stubs (pre-Phase 4)
 `src/data_formatting.py`, `src/metrics.py`, `README.md`, `.env.example`, `requirements.txt`,
@@ -246,8 +247,176 @@ After reinstall: `CUDA available: True`, `GPU: NVIDIA GeForce RTX 4090`.
 
 ---
 
+## Phase 5 Implementation Log (2026-07-12) — Evaluation Overhaul & Root-Cause Fixes
+
+### Root cause found: missing <|eot_id|> stop token
+The custom chat template terminates assistant turns with `<|eot_id|>` (128009), but the
+Llama-3 *base* tokenizer's `eos_token` is `<|end_of_text|>` (128001). No inference call
+passed `<|eot_id|>` to `model.generate()`, so generation ran past the end of every answer
+and hallucinated additional "assistant" turns until `max_new_tokens`. Consequences:
+1. **Evaluation artifact:** the judge scored the degenerate blobs → the reported "87–96%
+   hallucination" was noise. After truncating to the first `</answer>`, the SAME
+   checkpoints score **47% exact match [38, 57]** vs FinQA `exe_ans` with **1% ungrounded
+   citations** (see `results/exact_match_summary.csv`).
+2. **Poisoned DPO data:** 1,645/1,647 "chosen" responses in
+   `data/finqa_dpo_dataset_rlaif.jsonl` carry runaway tails, and the dataset contains
+   **0 refusal pairs** (the README's "50% refusal" described the older synthetic set).
+   DPO was trained to prefer degenerate outputs — hence no gain over SFT.
+
+### Changes (all verified: 46-check unit suite + real-data runs pass)
+| Area | File(s) | Change |
+|---|---|---|
+| Stop tokens + truncation | `src/generation.py` (new), all `generate()` call sites | `eos_token_id=get_stop_token_ids(tok)` (eos + `<|eot_id|>`); `truncate_response()` cuts at first `</answer>` / refusal / runaway marker |
+| Deterministic eval | `scripts/07_exact_match_eval.py` (new), `src/metrics.py` | Exact match vs `exe_ans` (official FinQA metric), number-grounding hallucination check on `<thought>` citations, 95% bootstrap CIs |
+| Judge eval | `scripts/05_llm_judge_eval.py` | Greedy decoding; seeded random test sample; +50-prompt unanswerable split (`make_unanswerable`: gold evidence deleted); gold references from `gold_inds`+`program`; hallucination from *faithfulness* ≤ 2 (not reasoning); strict Prometheus parser (no digit-anywhere fallback) |
+| RLAIF data | `scripts/generate_data_RLAIF.py` | Stop-fix + truncation on candidates; position-swapped Zephyr annotation (order-consistent verdicts only, Zheng et al. 2023 §3.2); 30% refusal pairs (chosen = verbatim refusal, rejected = model's own fabrication) |
+| DPO reference model | `scripts/03_run_dpo.py`, `configs/dpo_config.yaml` | SFT adapter merged into base first (`--merge-only` for torchrun); fresh LoRA via `peft_config`; `ref_model=None` now = merged SFT policy (Rafailov et al. 2023 §4). β 0.3→0.1 (paper default). Completions end with `<|eot_id|>`, not `<|end_of_text|>` |
+| SFT | `scripts/02_run_sft.py`, `configs/sft_config.yaml` | Prompt-completion format + `completion_only_loss=True` (trl ≥ 0.17); validation re-enabled (`eval_strategy: epoch`, `prediction_loss_only=True` avoids the logits OOM) |
+| Eval config | `configs/eval_config.yaml` | `temperature: 0.0`; `refusal_set_size: 50`; `sample_seed: 42`; DPO model now loads on the SFT-merged base (loading on raw base silently drops SFT weights) |
+| Visualisation | `scripts/06_visualize_results.py` | Exact-match/grounding/refusal chart with CIs; Prometheus title (was stale "Groq Llama-3.3-70B"); graceful skip when trainer states absent |
+| Docs | `README.md` | Postmortem section; deterministic results table; fixed β/epoch inconsistencies; FinQA citation Zheng→Chen et al. 2021; adapter-loading instructions for the SFT-merged base |
+
+### Verified locally (CPU-only machine, 2026-07-12)
+- `python -m py_compile` on all 10 scripts/modules — OK
+- 46-check unit suite (real SFT tokenizer vocab, real eval responses, 200 real FinQA test
+  samples for `make_unanswerable`, parsers, bootstrap) — ALL PASS
+- `07_exact_match_eval.py` on `results/eval_responses.csv` — runs end-to-end (table above)
+- `05` module import + `load_test_samples` (live FinQA URL, 10+5 split) — OK
+- `06_visualize_results.py` — regenerates `eval_scores_chart.png` + `exact_match_chart.png`
+- NOT runnable locally (no GPU, no trl): full 02/03/05-inference/RLAIF passes — compile-checked;
+  re-run on RunPod: `generate_data_RLAIF.py` → `run_dpo.sh` → `run_eval.sh`
+
+### Pending (requires GPU pod)
+1. Regenerate preference data: `python scripts/generate_data_RLAIF.py`
+2. Re-run DPO: `python scripts/03_run_dpo.py` (auto-merges SFT first)
+3. Re-evaluate: `bash scripts/run_eval.sh` (now includes the refusal split + exact match)
+
+---
+
+## Phase 6 Implementation Log (2026-07-12) — Full DSPy Integration
+
+### What was built (https://dspy.ai — Khattab et al. 2023; MIPROv2: Opsahl-Ong et al. 2024)
+| Component | File | Notes |
+|---|---|---|
+| Task signature + program | `src/dspy_program.py` | `FinancialQA` (context, question → reasoning, answer) in `ChainOfThought`; refusal contract in the signature docstring |
+| Judge module | `src/dspy_program.py` | `FaithfulnessJudge` / `DSPyJudge` — optional LLM-judge alternative to Prometheus/Groq |
+| Metric | `finqa_metric` | Reuses the deterministic scorers from Phase 5 (exact match vs `exe_ans`, verbatim refusal, number-grounding on `reasoning`); trace-mode accepts only perfect traces for demo bootstrapping |
+| Datasets | `build_dspy_datasets` | Seeded `dspy.Example`s from FinQA train (optimiser) + test (dev); 30% unanswerable via `make_unanswerable` |
+| LM config | `configure_lm` | LiteLLM strings — local vLLM (`openai/... @ api_base`) or Groq; `num_retries=8` (Groq free tier TPM-throttles ~2K-token FinQA contexts) |
+| Optimiser CLI | `scripts/08_dspy_optimize.py` | `dspy.Evaluate` baseline → `BootstrapFewShot` / `BootstrapFewShotWithRandomSearch` / `MIPROv2 (auto=light\|medium\|heavy, separate --prompt-lm)` → re-eval → save |
+| Artifacts | `models/dspy/finqa_program.json`, `configs/dspy_optimized_prompt.md`, `models/dspy/optimization_summary.json` | Prompt export lets the non-DSPy pipeline (SFT data, judge prompts) adopt optimised instructions/demos |
+| Refactor | `src/data_formatting.py` | `format_finqa_context()` extracted so DSPy gets separate context/question fields |
+
+### Verified (2026-07-12, isolated venv with dspy 3.2.1 — local env untouched)
+- 19-check suite (`DummyLM`): dataset construction from real FinQA data, program forward,
+  all 7 metric branches, `dspy.Evaluate` per-example scores, `BootstrapFewShot` compile
+  (demos bootstrapped), save/load roundtrip, prompt export, judge typed outputs — ALL PASS
+- Real-LM smoke test: `08_dspy_optimize.py --task-lm groq/llama-3.1-8b-instant --eval-only`
+  ran the full CLI path against live Groq; free-tier TPM throttling observed → `num_retries=8`
+  added to `configure_lm`
+- Real optimisation runs (Option A: vLLM-served local model + `--optimizer mipro`) require the
+  RunPod pod — run after the Phase 5 retraining so the optimised prompt targets the final model
+
+## Phase 7 Implementation Log (2026-07-12) — Judge Calibration (DSPy judge completed)
+
+### Motivation
+Prometheus 2's verdicts have never been validated against a human on this task — and its
+pre-fix output (faithfulness ≈1.2/5 for all models) shows why validation matters. Per Huyen
+(*AI Engineering* ch. 4) and Zheng et al. 2023 (MT-Bench §4), a judge earns trust only via
+measured human agreement. `DSPyJudge` (Phase 6 scaffold) is now fully wired in.
+
+### What was built
+| Component | File | Notes |
+|---|---|---|
+| Human labeling CLI | `scripts/09_label_judge_samples.py` | Blind (model identity hidden), stratified over (model, question_type), crash-safe append + resume, same rubric text as the judges. Fixed in this phase: sample no longer overshoots `--n` when strata > n; Ctrl-D/EOF exits gracefully with progress saved |
+| Agreement metrics | `src/metrics.py` | `cohen_kappa` (Cohen 1960), `weighted_kappa` (quadratic, Cohen 1968), `kappa_bootstrap_ci` — all validated against scikit-learn as an independent oracle (40 random trials, exact match to 1e-9) |
+| Judge examples + metric | `src/dspy_program.py` | `build_judge_examples`, `judge_metric` (1.0 = hallucination verdict matches human AND faithfulness within ±1; hallucination mismatch = 0), `split_user_prompt` (exact roundtrip verified on 50 real FinQA prompts) |
+| Calibration CLI | `scripts/10_judge_calibration.py` | Joins human labels ⋈ responses ⋈ Prometheus scores; reports κ table for Prometheus / DSPy-baseline / DSPy-optimized (BootstrapFewShot on a disjoint stratified train slice, scored on held-out); saves `models/dspy/judge_program.json`, `configs/dspy_judge_prompt.md`, `results/judge_calibration.json` |
+
+### Verified (2026-07-12)
+- 19-check labeling-tool suite (simulated stdin: validation, blinding, resume, skip, EOF, n-cap, stratification)
+- 11-check kappa suite vs sklearn oracle + 17-check judge-pipeline suite (DummyLM: metric branches, split, optimization loop, save/load)
+- Real CLI run of `--skip-dspy` against actual `eval_scores.csv` (synthetic stand-in labels): κ computed correctly
+- Live Groq run of the full three-way path (small n)
+- **Real conclusions still require the user's ~40 human labels** (`09_label_judge_samples.py --n 40`);
+  synthetic labels were used only to test the machinery and live in the scratchpad, not `results/`
+
+### Decision rule
+Report judge-based scores only when hallucination κ ≥ ~0.4 (moderate, Landis & Koch 1977);
+otherwise rely on the deterministic metrics (07). At n≈40 labels, CIs stay wide — directional only.
+
+---
+
+## Phase 8 Implementation Log (2026-07-28) — Metric & Validation Overhaul
+
+### Root problem found
+`08_dspy_optimize.py` passed `valset=devset` to MIPROv2 and then reported the optimised
+score **on that same devset**. Since MIPROv2 selects its best candidate by the valset, the
+reported gain was optimistically biased — selection bias per Cawley & Talbot (2010, *JMLR*
+11:2079–2107 §3–4); ESL 2nd ed. §7.10.2 "the wrong way to do cross-validation"; Varma &
+Simon (2006, *BMC Bioinformatics* 7:91) show nested CV restores a near-unbiased estimate.
+Secondary hygiene issue: the dev set was drawn from the FinQA **test** split, which scripts
+05/07 also report on.
+
+### Metric evidence (measured on results/eval_responses.csv, n=100/model)
+| | SFT | SFT+DPO |
+|---|---|---|
+| Execution accuracy | 47.0% | 47.0% |
+| Program accuracy | 56.0% | 56.0% |
+| Right answer, wrong program | 5–6% | 5–6% |
+| Wrong answer, right program | 12–13% | 12–13% |
+
+The old metric scored only execution accuracy → blind to ~18% of samples.
+
+### What changed
+| Component | File | Notes |
+|---|---|---|
+| FinQA program accuracy | `src/metrics.py` | `extract_program`, `parse_program`, `programs_match` — Chen et al. 2021 (arXiv:2109.00122 §5) second official metric. Normalises `const_` prefixes, `$`/comma formatting, and commutative operand order (add/multiply). Arity-aware arg splitting so `subtract($5,829, 5735)` isn't mis-split while `subtract(1000, 234)` stays binary |
+| Graded composite metric | `src/dspy_program.py` | 1.0 answer+program / 0.7 answer only / 0.5 program only / 0.3 false refusal / **0.2 cap on any fabricated figure** / 0.0 both wrong; unanswerable: 1.0 refusal, 0.0 fabrication. Hallucination deliberately scores below an honest refusal (domain asymmetry, user-approved) |
+| CV pool + stratified folds | `src/dspy_program.py` | `build_optimization_pool` (FinQA **train** split only), `stratified_folds` balanced on question_type with a cross-stratum cursor so remainders spread evenly (sklearn StratifiedKFold behaviour) |
+| Nested k-fold CV | `scripts/08_dspy_optimize.py` | Rewritten: `--mode cv` (default, k=5) scores each fold on data the optimiser never saw; final refit on the full pool produces the shipped program (ESL §7.10). Paired percentile bootstrap over pooled per-example differences instead of a k-fold paired t-test (Dietterich 1998, *Neural Computation* 10(7) — inflated Type I error). Also `--mode single` and `--mode eval-only` |
+| Program accuracy in reporting | `scripts/07_exact_match_eval.py` | New `program_accuracy` and `answer_and_program` columns; gold programs joined from the FinQA test split by `sample_id`, degrading gracefully if unavailable |
+
+### Verified budget (read from dspy 3.2.1 source, not assumed)
+`AUTO_RUN_SETTINGS["medium"] = {"n": 12, "val_size": 300}`;
+`num_trials = max(2·num_vars·log2(n), 1.5·n)` = **18** for this single-predictor program;
+`minibatch_size=35`, full eval every 5 trials → ≈2.4k task-LM calls per run, so k=5 plus the
+final refit ≈ **15k calls** (~2–6h on one RTX 4090 via vLLM). Also confirmed
+`requires_permission_to_run` is deprecated in 3.2.1 and no longer prompts, so batch runs
+on RunPod will not hang.
+
+### Bugs found and fixed by the tests during this phase
+1. Program-argument splitter broke numbers with thousands separators (`$5,829` → `$5` + `829`) — fixed with arity-aware splitting + regression test.
+2. `stratified_folds` gave sizes 13/13/12/11/11 for n=60,k=5 because every stratum restarted dealing at fold 0 — fixed with a continuous cross-stratum cursor.
+
+### Silent-failure guards (added after a live run proved the need)
+A Groq smoke run failed on an **expired API key** and the script still printed a tidy
+`baseline 0.0% / optimized 0.0% / "no reliable improvement"` table — a total infrastructure
+failure was indistinguishable from a negative result. The same trap applies to an
+unreachable vLLM port. Two guards added to `08_dspy_optimize.py`:
+1. `preflight_lm_check` — one cheap LM call before any long run; on failure prints the
+   concrete cause (dead endpoint vs expired key vs model-name mismatch) and exits 2.
+   Verified live against both real failure modes.
+2. Failure-rate guard in `evaluate_program` — `failure_score=-1.0` sentinel distinguishes
+   an errored call from a legitimate 0; if >10% of examples error the run raises rather
+   than reporting a score built from errors.
+
+**Operational note:** `configure_lm` sets `num_retries=8`, so when the LM is broken each
+call retries with exponential backoff — failure without pre-flight is very slow. Always
+let the pre-flight probe run (do not pass `--skip-preflight`).
+
+### Verified (2026-07-28)
+- 5-check guard suite (pre-flight exit code, failure-guard RuntimeError, no false positives on a healthy LM)
+- 49-check CV/metric suite: program matching (incl. real FinQA gold programs), all 8 graded score levels, pool hygiene (zero test-split leakage), fold partition/balance/determinism, nested CV loop end-to-end under DummyLM
+- 30-check regression: generation fixes, deterministic scorers, formatting/unanswerable augmentation, kappa vs sklearn, judge path, calibration helpers, labeling CLI
+- Real run of `07_exact_match_eval.py` with gold programs attached for 300/300 rows
+- Live Groq run of the nested-CV path
+
 ## References
 - Zheng et al. (2023) — "Judging LLM-as-a-Judge" (MT-Bench paper)
 - Rafailov et al. (2023) — "Direct Preference Optimization"
+- Kim et al. (2024) — "Prometheus 2"
+- Chen et al. (2021) — "FinQA: A Dataset of Numerical Reasoning over Financial Data"
+- Huyen (2025) — *AI Engineering*, ch. 3–4 (exact evaluation > judges when ground truth exists; evaluate your evaluator)
 - PEFT `merge_and_unload` docs — https://huggingface.co/docs/peft
 - FinQA dataset — https://github.com/czyssrs/FinQA

@@ -1,15 +1,71 @@
+# scripts/03_run_dpo.py
+"""
+DPO alignment on top of the SFT policy.
+
+Reference-model correctness (Rafailov et al. 2023, §4): pi_ref must be the
+*SFT policy*. With TRL, passing a PeftModel (base + SFT adapter) and
+ref_model=None computes reference log-probs by DISABLING the adapter — i.e.
+the KL anchor silently becomes the raw base model, regularising away from the
+SFT formatting. The fix (per TRL PEFT docs): merge the SFT adapter into the
+base model first, then train a FRESH LoRA adapter on the merged model. With
+ref_model=None, TRL's adapter-disabled reference is then exactly the merged
+SFT policy — correct.
+
+The merge step needs full-precision weights (~16GB); it runs automatically
+when the merged model is missing (single-process only). Under torchrun, run
+`python scripts/03_run_dpo.py --merge-only` once first.
+
+The final DPO adapter therefore applies on top of the MERGED SFT model
+(models/llama3-8b-finqa-sft-merged), not the raw Meta-Llama-3-8B base.
+"""
 import os
 os.environ.setdefault("HF_HOME", "/workspace/.cache/huggingface")
 os.environ.setdefault("TRANSFORMERS_CACHE", "/workspace/.cache/huggingface/hub")
 os.environ["TOKENIZERS_PARALLELISM"] = "false"
+import argparse
 import yaml
 import torch
 from datasets import load_dataset
 from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
-from peft import PeftModel
+from peft import PeftModel, LoraConfig, TaskType
 from trl import DPOTrainer, DPOConfig
 
+
+def ensure_sft_merged(config: dict) -> str:
+    """
+    Merge the SFT adapter into the base model (bf16) if not already done.
+    Returns the merged model path. Requires ~16GB VRAM or ~32GB RAM.
+    """
+    merged_path = config["sft_merged_path"]
+    if os.path.isfile(os.path.join(merged_path, "config.json")):
+        print(f"SFT-merged model already exists: {merged_path}")
+        return merged_path
+
+    print(f"Merging SFT adapter into base model → {merged_path}")
+    device_map = "cuda" if torch.cuda.is_available() else "cpu"
+    base = AutoModelForCausalLM.from_pretrained(
+        config["base_model_id"],
+        torch_dtype=torch.bfloat16,
+        device_map=device_map,
+    )
+    peft_model = PeftModel.from_pretrained(base, config["sft_adapter_path"])
+    merged = peft_model.merge_and_unload()
+    merged.save_pretrained(merged_path, safe_serialization=True)
+
+    tokenizer = AutoTokenizer.from_pretrained(config["base_model_id"])
+    tokenizer.save_pretrained(merged_path)
+
+    del merged, peft_model, base
+    torch.cuda.empty_cache()
+    print(f"SFT-merged model saved to {merged_path}")
+    return merged_path
+
+
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--merge-only", action="store_true",
+                        help="Only merge the SFT adapter into the base model, then exit.")
+    args = parser.parse_args()
     # 1. GPU setup — use DDP only when launched via torchrun with multiple GPUs
     num_gpus = torch.cuda.device_count()
     is_distributed = "LOCAL_RANK" in os.environ and num_gpus > 1
@@ -25,6 +81,19 @@ def main():
     with open("configs/dpo_config.yaml", "r") as f:
         config = yaml.safe_load(f)
 
+    # 2b. Ensure the SFT-merged model exists (the DPO base AND the DPO reference).
+    if args.merge_only:
+        ensure_sft_merged(config)
+        return
+    if is_distributed:
+        if not os.path.isfile(os.path.join(config["sft_merged_path"], "config.json")):
+            raise RuntimeError(
+                "SFT-merged model not found. Under torchrun, run the merge once "
+                "in a single process first:  python scripts/03_run_dpo.py --merge-only"
+            )
+    else:
+        ensure_sft_merged(config)
+
     if local_rank == 0:
         if is_distributed:
             print(f"Initializing DPO Training (Distributed Data Parallel) across {num_gpus} GPUs...")
@@ -37,7 +106,7 @@ def main():
     dpo_dataset = load_dataset("json", data_files=config["dataset_path"], split="train")
 
     # 4. Load Tokenizer
-    tokenizer = AutoTokenizer.from_pretrained(config["base_model_id"])
+    tokenizer = AutoTokenizer.from_pretrained(config["sft_merged_path"])
     if tokenizer.pad_token is None:
         tokenizer.pad_token = tokenizer.eos_token
 
@@ -65,10 +134,14 @@ def main():
             prompts.append(prompt_formatted)
         
         # DPOTrainer concatenates prompt + response internally.
+        # Responses terminate with <|eot_id|> — the turn terminator the chat
+        # template (and SFT) use — NOT <|end_of_text|>; DPO must reinforce
+        # emitting the token that generation actually stops on.
+        eot = "<|eot_id|>"
         return {
             "prompt": prompts,
-            "chosen": [f"{chosen}{tokenizer.eos_token}" for chosen in examples["chosen"]],
-            "rejected": [f"{rejected}{tokenizer.eos_token}" for rejected in examples["rejected"]],
+            "chosen": [f"{chosen}{eot}" for chosen in examples["chosen"]],
+            "rejected": [f"{rejected}{eot}" for rejected in examples["rejected"]],
         }
 
     # Use reasonable num_proc for stability (4-8 is typically optimal)
@@ -93,18 +166,26 @@ def main():
         bnb_4bit_use_double_quant=config["bnb_4bit_use_double_quant"],
     )
 
-    # 7. Load Base Model — pin to assigned rank in DDP, let HF pick for single GPU
+    # 7. Load the SFT-MERGED model (not the raw base) — pin to assigned rank
+    # in DDP, let HF pick for single GPU
     device_map = {"": local_rank} if is_distributed else "auto"
-    base_model = AutoModelForCausalLM.from_pretrained(
-        config["base_model_id"],
+    model = AutoModelForCausalLM.from_pretrained(
+        config["sft_merged_path"],
         quantization_config=bnb_config,
         device_map=device_map,
     )
 
-    # 8. Inject SFT Adapter
-    if local_rank == 0:
-        print(f"Injecting SFT Adapter from {config['sft_adapter_path']}...")
-    model = PeftModel.from_pretrained(base_model, config["sft_adapter_path"], is_trainable=True)
+    # 8. Fresh LoRA adapter for DPO (passed to DPOTrainer as peft_config).
+    # With ref_model=None, TRL computes reference log-probs with the adapter
+    # disabled → reference = the merged SFT policy, as DPO requires.
+    peft_config = LoraConfig(
+        r=config["lora_r"],
+        lora_alpha=config["lora_alpha"],
+        target_modules=config["lora_target_modules"],
+        lora_dropout=config["lora_dropout"],
+        bias="none",
+        task_type=TaskType.CAUSAL_LM,
+    )
 
     # 9. DPO-Specific Training Arguments with GPU optimizations
     training_args = DPOConfig(
@@ -129,10 +210,11 @@ def main():
     # 10. Initialize DPOTrainer
     dpo_trainer = DPOTrainer(
         model=model,
-        ref_model=None,         # TRL will automatically clone the SFT adapter as ref
+        ref_model=None,         # adapter-disabled model = merged SFT policy (correct pi_ref)
         args=training_args,
         train_dataset=dpo_dataset,
         processing_class=tokenizer,
+        peft_config=peft_config,
     )
 
     # 11. Start Alignment!

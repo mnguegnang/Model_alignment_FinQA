@@ -26,23 +26,38 @@ def format_finqa_github_to_chat(example):
     table_rows = [" | ".join(str(cell) for cell in row) for row in example.get('table', [])]
     table_text = "\n".join(table_rows)
     context = f"Financial Context:\n{pre_text}\n\nTable:\n{table_text}\n\n{post_text}"
-    
+
     qa_block = example['qa']
     question = qa_block['question']
     supporting_facts = qa_block.get('gold_inds', {})
     reasoning_program = qa_block.get('program', 'No program provided')
     thought_process = f"Supporting Facts: {supporting_facts}\nReasoning Steps: {reasoning_program}"
     final_answer = str(qa_block.get('exe_ans', 'Unknown'))
-    
+
     user_msg = f"{context}\n\nQuestion: {question}\nAnalyze step-by-step, then provide the final answer."
     assistant_msg = f"<thought>\n{thought_process}\n</thought>\n<answer>\n{final_answer}\n</answer>"
-    
+
     return {
         "messages": [
             {"role": "user", "content": user_msg},
             {"role": "assistant", "content": assistant_msg}
         ]
     }
+
+
+def to_prompt_completion(structured, tokenizer):
+    """
+    Converts a {'messages': [user, assistant]} example to TRL's
+    prompt-completion format so the loss is computed on the completion only —
+    training on the long financial context dilutes the gradient signal with
+    tokens the model never has to produce.
+    The completion ends with <|eot_id|>: the turn terminator generation stops on.
+    """
+    user_msg, assistant_msg = structured["messages"]
+    prompt = tokenizer.apply_chat_template(
+        [user_msg], tokenize=False, add_generation_prompt=True
+    )
+    return {"prompt": prompt, "completion": assistant_msg["content"] + "<|eot_id|>"}
 
 # ==========================================
 # MAIN EXECUTION
@@ -110,28 +125,13 @@ def main():
     if local_rank == 0:
         print(f"Train: {len(train_list)} examples | Val: {len(val_list)} examples")
 
-    def apply_chatml_template(batch):
-        # batch["messages"] is a LIST of conversations (because batched=True)
-        # We need to apply the template to each conversation individually
-        batch["text"] = [
-            tokenizer.apply_chat_template(messages, tokenize=False)
-            for messages in batch["messages"]
-        ]
-        return batch
-
-    train_dataset = Dataset.from_list(train_list).map(
-        apply_chatml_template,
-        batched=True,
-        batch_size=1000,
-        num_proc=1,
-        desc="Applying Chat Template (train)"
+    # Prompt-completion format → TRL masks the prompt and computes the loss on
+    # the completion only (completion_only_loss=True below).
+    train_dataset = Dataset.from_list(
+        [to_prompt_completion(ex, tokenizer) for ex in train_list]
     )
-    val_dataset = Dataset.from_list(val_list).map(
-        apply_chatml_template,
-        batched=True,
-        batch_size=1000,
-        num_proc=1,
-        desc="Applying Chat Template (val)"
+    val_dataset = Dataset.from_list(
+        [to_prompt_completion(ex, tokenizer) for ex in val_list]
     )
 
     # 6. INITIALIZE SFT TRAINER
@@ -145,13 +145,19 @@ def main():
         warmup_ratio=config["warmup_ratio"],
         logging_steps=config["logging_steps"],
         save_strategy=config["save_strategy"],
-        eval_strategy="no",    # bfloat16 model fills VRAM; eval OOMs on logits.float()
+        # Validation re-enabled: the 5% holdout exists to detect SFT
+        # overfitting (an overfit SFT init degrades the DPO reference).
+        # prediction_loss_only avoids the logits.float() OOM that motivated
+        # disabling eval — only the scalar loss is gathered.
+        eval_strategy=config.get("eval_strategy", "epoch"),
+        per_device_eval_batch_size=config.get("per_device_eval_batch_size", 1),
+        prediction_loss_only=True,
         bf16=config["bf16"],
         gradient_checkpointing=config.get("gradient_checkpointing", True),
         gradient_checkpointing_kwargs={"use_reentrant": False},
         optim=config.get("optim", "paged_adamw_32bit"),
         report_to="none",
-        dataset_text_field="text",
+        completion_only_loss=True,   # mask prompt tokens; loss on completion only
         max_length=config["max_length"],
         ddp_find_unused_parameters=False
     )

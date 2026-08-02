@@ -120,7 +120,11 @@ def main():
     tokenizer.push_to_hub(hf_repo, token=hf_token)
 
     print(f"\nDone. Adapter live at: https://huggingface.co/{hf_repo}")
-    print(f"Load with:\n  PeftModel.from_pretrained('meta-llama/Meta-Llama-3-8B', '{hf_repo}')")
+    print(
+        "NOTE: the DPO adapter is trained on top of the SFT-MERGED model "
+        f"('{dpo_cfg['model_id']}'), not the raw Meta-Llama-3-8B base.\n"
+        f"Load with:\n  PeftModel.from_pretrained(<sft_merged_model>, '{hf_repo}')"
+    )
 
 
 if __name__ == "__main__":

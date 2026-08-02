@@ -27,15 +27,22 @@ export HF_TOKEN=$(grep '^HF_API_KEY=' .env | cut -d'=' -f2)
 mkdir -p logs results
 
 echo "============================================================"
-echo "  Step 1/2 — LLM-as-a-Judge Evaluation"
-echo "  100 FinQA test prompts × 3 models (Base / SFT / SFT+DPO)"
-echo "  Judge: Llama-3.3-70B via Groq"
+echo "  Step 1/3 — LLM-as-a-Judge Evaluation"
+echo "  100 answerable + 50 unanswerable FinQA prompts × 3 models"
+echo "  Judge: Prometheus 2 (local 4-bit)"
 echo "============================================================"
 python scripts/05_llm_judge_eval.py
 
 echo ""
 echo "============================================================"
-echo "  Step 2/2 — Generate Visualizations"
+echo "  Step 2/3 — Deterministic Evaluation (primary metrics)"
+echo "  Exact match vs exe_ans + number-grounding hallucination"
+echo "============================================================"
+python scripts/07_exact_match_eval.py
+
+echo ""
+echo "============================================================"
+echo "  Step 3/3 — Generate Visualizations"
 echo "============================================================"
 python scripts/06_visualize_results.py
 
@@ -44,5 +51,6 @@ echo "Evaluation Job Finished Successfully!"
 echo "Results:"
 echo "  logs/eval_${SLURM_JOB_ID}.log"
 echo "  results/eval_scores.csv"
-echo "  results/eval_scores_chart.png"
+echo "  results/exact_match_scores.csv / exact_match_summary.csv"
+echo "  results/eval_scores_chart.png / exact_match_chart.png"
 echo "  results/training_curves.png"

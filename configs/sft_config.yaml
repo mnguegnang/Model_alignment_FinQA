@@ -20,6 +20,8 @@ lr_scheduler_type: "cosine"
 warmup_ratio: 0.05               # Warmup for the first 5% of training
 logging_steps: 10
 save_strategy: "epoch"           # Save a checkpoint at the end of each epoch
+eval_strategy: "epoch"           # Validate on the 5% holdout — overfit SFT degrades the DPO reference
+per_device_eval_batch_size: 1
 bf16: true                       # RTX 4090 supports bfloat16
 max_length: 2048                 # Maximum token length per training sample
 gradient_checkpointing: true     # Recompute activations to save VRAM

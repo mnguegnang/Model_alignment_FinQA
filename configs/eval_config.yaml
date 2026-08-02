@@ -11,12 +11,14 @@ prometheus_model_id: "prometheus-eval/prometheus-7b-v2.0"
 groq_judge_model: "qwen/qwen3-32b"
 
 # ─── Test Set ─────────────────────────────────────────────────────────────────
-test_set_size: 100                          # number of FinQA test samples to evaluate
+test_set_size: 100                          # answerable FinQA test samples (seeded random sample)
+refusal_set_size: 50                        # unanswerable split: gold evidence deleted from context
+sample_seed: 42                             # seed for test-set sampling — keep fixed across runs
 test_split_url: "https://raw.githubusercontent.com/czyssrs/FinQA/main/dataset/test.json"
 
 # ─── Generation (inference on each model) ────────────────────────────────────
 max_new_tokens: 512
-temperature: 0.1                            # near-deterministic for reproducible eval
+temperature: 0.0                            # greedy decoding — fully reproducible eval
 
 # ─── Models ───────────────────────────────────────────────────────────────────
 models:
@@ -30,7 +32,10 @@ models:
     adapter_path: "./models/sft_finqa_llama3_final"
   dpo:
     name: "SFT+DPO"
-    model_id: "meta-llama/Meta-Llama-3-8B"
+    # The DPO adapter is trained on top of the SFT-MERGED model
+    # (see 03_run_dpo.py) — loading it on the raw base would silently
+    # drop the SFT weights.
+    model_id: "./models/llama3-8b-finqa-sft-merged"
     adapter_path: "./models/dpo_finqa_llama3_aligned_final"
 
 # ─── HF Hub ───────────────────────────────────────────────────────────────────
