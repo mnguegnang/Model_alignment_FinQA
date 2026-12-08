@@ -1,0 +1,15 @@
+# configs/preference_config.yaml — rule-labelled preference pairs (P2-3)
+
+sft_merged_path: "./models/llama3-8b-finqa-sft-v2-merged"
+precision: "bf16"
+prompt_version: "v2"
+num_prompts: 2400                 # answerable train prompts sampled
+num_unanswerable: 600             # unanswerable train prompts (three types)
+k: 6                              # candidates per prompt, one temperature
+temperature: 0.8
+max_new_tokens: 384
+false_refusal_pair_prob: 0.1      # synthetic answer_vs_false_refusal pairs when the model never refused
+eval_fraction: 0.1                # held-out pairs for DPO eval_dataset, stratified by pair_type
+seed: 42
+candidates_path: "./data/preferences/candidates.jsonl"   # resumable, one line per prompt
+out_dir: "./data/preferences"

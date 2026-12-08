@@ -420,3 +420,23 @@ let the pre-flight probe run (do not pass `--skip-preflight`).
 - Huyen (2025) — *AI Engineering*, ch. 3–4 (exact evaluation > judges when ground truth exists; evaluate your evaluator)
 - PEFT `merge_and_unload` docs — https://huggingface.co/docs/peft
 - FinQA dataset — https://github.com/czyssrs/FinQA
+
+## Conflicts Pending Reconciliation
+
+## [2026-12-08] Network volume size
+- **Approved deviation:** Issue 1 states the RunPod network volume has "effectively unlimited space".
+- **Review finding:** network volumes have a fixed size that can grow but never shrink (docs.runpod.io/storage/network-volumes, "Create a network volume"); see docs/RUNPOD_GUIDE.md §3.
+- **Conflict:** sizing decisions based on Issue 1 would under-provision.
+- **Status:** unresolved, requires user decision
+
+## [2026-12-08] Implementation choices made while applying IMPROVEMENT_PLAN.md
+- **Approved deviation:** DPO trained in 4-bit on a 24 GB RTX 4090; preferences labelled by Zephyr-7B.
+- **Review finding:** P2-5 asks for one precision end to end; P2-3 asks for rule labels.
+- **Conflict / choices taken (each reversible in configs):**
+  1. DPO, merges and evaluation now run in bf16 (`precision: "bf16"`); a 24 GB GPU needs `precision: "4bit"`.
+  2. Zephyr is no longer called; prompts the rules cannot order give no pair.
+  3. P1-4 with the HF backend checks the grammar after decoding (violation = abstention); only the vLLM backend constrains during decoding.
+  4. DPO checkpoint selection uses held-out reward accuracy, not dev selective risk (selection by dev risk is possible with `05 --split dev` across checkpoints).
+  5. P2-4: if the norms are zero, the mean-init + trainable-tokens option is applied automatically; switching to Llama-3-8B-Instruct was not chosen.
+  6. FinQA train and test share 243 of 278 test company-years (different pages of the same annual report); they share 0 pages. The disjointness assertion is at page level.
+- **Status:** unresolved, requires user decision

@@ -1,47 +1,65 @@
 # configs/eval_config.yaml
 
-# ─── Judge ────────────────────────────────────────────────────────────────────
-# ─── Judge ────────────────────────────────────────────────────────────────────
-judge_type: "prometheus"                    # "prometheus" (local) | "groq" (cloud)
+# ─── Evaluation sets (frozen by scripts/00_prepare_data.py) ─────────────────
+test_set_size: null               # null = the full FinQA test split (1,147) — P0-2
+refusal_set_size: 300             # unanswerable items, own seeded sample, 3 types — P0-2/P0-4
+dev_set_size: null                # full dev split (883) — used ONLY for tuning (tau, checkpoints)
+dev_refusal_set_size: 150
+sample_seed: 42
 
-# Prometheus 2 — local 7B judge, no API quota, purpose-built for LLM evaluation
-prometheus_model_id: "prometheus-eval/prometheus-7b-v2.0"
+# ─── Generation ─────────────────────────────────────────────────────────────
+backend: "hf"                     # hf | vllm (vllm requires merged models: model_id dirs, adapter_path null)
+max_new_tokens: 384
+temperature: 0.0                  # greedy
+constrained: true                 # P1-4: vllm → regex-guided decoding; hf → grammar check, violation = abstain
+self_consistency:                 # P1-5 (k x generation cost)
+  enabled: false
+  k: 5
+  temperature: 0.7
+  tau: null                       # set from results/abstention_tuning.json (scripts/11_tune_abstention.py, dev only)
+two_step_evidence: false          # P3-1 inference (model must be trained with two_step_evidence)
 
-# Groq fallback (set judge_type: "groq" to use)
-groq_judge_model: "qwen/qwen3-32b"
-
-# ─── Test Set ─────────────────────────────────────────────────────────────────
-test_set_size: 100                          # answerable FinQA test samples (seeded random sample)
-refusal_set_size: 50                        # unanswerable split: gold evidence deleted from context
-sample_seed: 42                             # seed for test-set sampling — keep fixed across runs
-test_split_url: "https://raw.githubusercontent.com/czyssrs/FinQA/main/dataset/test.json"
-
-# ─── Generation (inference on each model) ────────────────────────────────────
-max_new_tokens: 512
-temperature: 0.0                            # greedy decoding — fully reproducible eval
-
-# ─── Models ───────────────────────────────────────────────────────────────────
+# ─── Models (precision recorded per row — P2-5) ─────────────────────────────
 models:
   base:
     name: "Base (Llama-3-8B)"
     model_id: "meta-llama/Meta-Llama-3-8B"
-    adapter_path: null                      # no adapter — raw base model
+    adapter_path: null
+    prompt_version: "v2"
+    precision: "bf16"
   sft:
     name: "SFT"
-    model_id: "meta-llama/Meta-Llama-3-8B"
-    adapter_path: "./models/sft_finqa_llama3_final"
+    model_id: "./models/llama3-8b-finqa-sft-v2-merged"
+    adapter_path: null
+    prompt_version: "v2"
+    precision: "bf16"
   dpo:
     name: "SFT+DPO"
-    # The DPO adapter is trained on top of the SFT-MERGED model
-    # (see 03_run_dpo.py) — loading it on the raw base would silently
-    # drop the SFT weights.
-    model_id: "./models/llama3-8b-finqa-sft-merged"
-    adapter_path: "./models/dpo_finqa_llama3_aligned_final"
+    model_id: "./models/llama3-8b-finqa-sft-v2-merged"   # DPO adapter sits on the SFT-merged model
+    adapter_path: "./models/dpo_finqa_v2_final"
+    prompt_version: "v2"
+    precision: "bf16"
+  dpo_merged:
+    name: "SFT+DPO (merged, shipped)"
+    model_id: "./models/llama3-8b-finqa-dpo-v2-merged"
+    adapter_path: null
+    prompt_version: "v2"
+    precision: "bf16"
+  # Legacy adapters (v1 format) can still be scored:
+  # sft_v1: {name: "SFT v1", model_id: "meta-llama/Meta-Llama-3-8B",
+  #          adapter_path: "./models/sft_finqa_llama3_final", prompt_version: "v1", precision: "4bit"}
 
-# ─── HF Hub ───────────────────────────────────────────────────────────────────
-# UPDATE: confirm your HF username matches — script auto-creates the repo
+# ─── Judge (secondary metric, P0-5) ─────────────────────────────────────────
+judge_type: "prometheus"
+prometheus_model_id: "prometheus-eval/prometheus-7b-v2.0"
+# Judge commit SHA. null = fetched and pinned automatically on first use (state/revisions.json).
+prometheus_revision: null
+judge_subset_size: 150            # answerable items per model, seeded
+judge_max_tokens: 4096            # prompts longer than this are recorded as judge_skipped, never truncated
+groq_judge_model: "qwen/qwen3-32b"
+
+# ─── Outputs ────────────────────────────────────────────────────────────────
+merged_model_path: "./models/llama3-8b-finqa-dpo-v2-merged"
 hf_adapter_repo: "G-Maxime-N/llama3-8b-finqa-dpo"
-
-# ─── Output ───────────────────────────────────────────────────────────────────
-merged_model_path: "./models/llama3-8b-finqa-dpo-merged"
 results_dir: "./results"
+false_refusal_threshold: 0.03     # P2-2 guardrail, fixed before the run

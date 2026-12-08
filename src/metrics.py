@@ -13,7 +13,6 @@ import pandas as pd
 
 from src.generation import REFUSAL_PHRASE
 
-
 # ── Groq / JSON judge ─────────────────────────────────────────────────────────
 
 JUDGE_SYSTEM_PROMPT = (
@@ -163,6 +162,7 @@ def parse_prometheus_response(text: str) -> int:
 # Deliberately separate from the Prometheus ABS rubric to avoid circularity
 # (Zheng et al. 2023, MT-Bench §5).
 
+
 def build_zephyr_pairwise_prompt(finqa_prompt: str, response_a: str, response_b: str) -> str:
     """
     Pairwise annotation prompt for Zephyr-7B-β.
@@ -299,9 +299,7 @@ _COMMUTATIVE_OPS = {"add", "multiply"}
 
 def extract_program(response: str) -> str | None:
     """Pulls the 'Reasoning Steps: <program>' line out of a model response."""
-    match = re.search(
-        r"Reasoning Steps:\s*(.+?)(?:\n|</thought>|$)", str(response), re.IGNORECASE
-    )
+    match = re.search(r"Reasoning Steps:\s*(.+?)(?:\n|</thought>|$)", str(response), re.IGNORECASE)
     if not match:
         return None
     program = match.group(1).strip()
@@ -315,7 +313,7 @@ def _normalize_operand(token: str) -> str:
     if token.startswith("#"):
         return token.lower()
     if token.lower().startswith("const_"):
-        token = token[len("const_"):]
+        token = token[len("const_") :]
     value = normalize_number(token)
     if value is None:
         return token.lower()
@@ -436,6 +434,7 @@ def bootstrap_ci(values, n_boot: int = 2000, alpha: float = 0.05, seed: int = 0)
 # faithfulness score, quadratic-weighted kappa (Cohen 1968) charges a judge
 # off by one point far less than one off by four.
 
+
 def cohen_kappa(labels_a, labels_b) -> float:
     """Cohen's kappa for two paired label sequences (any hashable categories).
     Returns nan for empty input; 1.0 for perfect agreement even when chance
@@ -449,9 +448,7 @@ def cohen_kappa(labels_a, labels_b) -> float:
         return float("nan")
     categories = sorted(set(a) | set(b), key=str)
     p_observed = sum(x == y for x, y in zip(a, b)) / n
-    p_chance = sum(
-        (a.count(c) / n) * (b.count(c) / n) for c in categories
-    )
+    p_chance = sum((a.count(c) / n) * (b.count(c) / n) for c in categories)
     if p_chance >= 1.0:
         return 1.0 if p_observed >= 1.0 else 0.0
     return (p_observed - p_chance) / (1.0 - p_chance)
@@ -487,8 +484,12 @@ def weighted_kappa(scores_a, scores_b, min_score: int = 1, max_score: int = 5) -
 
 
 def kappa_bootstrap_ci(
-    labels_a, labels_b, kappa_fn=cohen_kappa,
-    n_boot: int = 2000, alpha: float = 0.05, seed: int = 0,
+    labels_a,
+    labels_b,
+    kappa_fn=cohen_kappa,
+    n_boot: int = 2000,
+    alpha: float = 0.05,
+    seed: int = 0,
 ) -> tuple[float, float]:
     """Percentile bootstrap CI for a kappa statistic — essential at n≈15-25
     held-out labels, where the point estimate alone is misleadingly precise."""
@@ -498,11 +499,11 @@ def kappa_bootstrap_ci(
     if n == 0:
         return (float("nan"), float("nan"))
     rng = np.random.default_rng(seed)
-    stats = []
+    samples: list[float] = []
     for _ in range(n_boot):
         idx = rng.integers(0, n, size=n)
-        stats.append(kappa_fn([a[i] for i in idx], [b[i] for i in idx]))
-    stats = np.asarray([s for s in stats if not np.isnan(s)])
+        samples.append(kappa_fn([a[i] for i in idx], [b[i] for i in idx]))
+    stats = np.asarray([s for s in samples if not np.isnan(s)])
     if stats.size == 0:
         return (float("nan"), float("nan"))
     lo, hi = np.percentile(stats, [100 * alpha / 2, 100 * (1 - alpha / 2)])
@@ -510,6 +511,7 @@ def kappa_bootstrap_ci(
 
 
 # ── Shared summary ────────────────────────────────────────────────────────────
+
 
 def compute_summary_stats(df: pd.DataFrame) -> dict:
     """
@@ -538,3 +540,102 @@ def compute_summary_stats(df: pd.DataFrame) -> dict:
         }
 
     return summary
+
+
+# ── Response scoring with executed answers (P1-1, P0-3, P2-1) ────────────────
+# The final answer is the executor's result for the model's own program. The
+# model's <answer> tag is kept only as a diagnostic. A program that does not
+# parse or execute is an abstention, not an answer.
+
+_EVIDENCE_LINE_RE = re.compile(r"Evidence:\s*(.+?)(?:\n|</thought>|$)", re.IGNORECASE)
+_EVIDENCE_ID_RE = re.compile(r"\b((?:table|text)_\d+)\b")
+
+
+def extract_evidence_ids(response: str) -> list[str] | None:
+    """Cited evidence ids. v2: the 'Evidence:' line ('none' → []). v1: keys
+    quoted before 'Reasoning Steps'. None when the response cites nothing."""
+    text = str(response)
+    match = _EVIDENCE_LINE_RE.search(text)
+    if match:
+        line = match.group(1).strip()
+        if line.lower() == "none":
+            return []
+        return _EVIDENCE_ID_RE.findall(line)
+    head = text.split("Reasoning Steps", 1)[0]
+    ids = _EVIDENCE_ID_RE.findall(head)
+    return ids or None
+
+
+def evidence_scores(predicted: list[str] | None, gold: list[str]) -> tuple[float | None, float | None]:
+    """(precision, recall) of cited ids against gold ids; None when undefined."""
+    if predicted is None:
+        return None, None
+    p, g = set(predicted), set(gold)
+    precision = len(p & g) / len(p) if p else None
+    recall = len(p & g) / len(g) if g else None
+    return precision, recall
+
+
+def score_response(
+    raw_response: str,
+    user_prompt: str,
+    question_type: str,
+    ground_truth: str | None,
+    gold_program: str | None,
+    gold_evidence: list[str] | None,
+    table: list[list[str]] | None,
+) -> dict:
+    """Deterministic per-item scores. Pure function of its inputs."""
+    from src.finqa_executor import execute_program
+    from src.generation import is_runaway, truncate_response
+
+    raw = str(raw_response)
+    text = truncate_response(raw)
+    refused = is_refusal(text)
+    program = None if refused else extract_program(text)
+    if program is not None and program.strip().lower() == "none":
+        program = None
+    result = execute_program(program, table) if program else None
+    executed = result.as_answer() if result is not None else None
+    answered = (not refused) and executed is not None
+    tag_answer = extract_final_answer(text)
+    unanswerable = question_type != "answerable"
+
+    if unanswerable or ground_truth is None:
+        correct = None
+        tag_correct = None
+        program_correct = None
+    else:
+        correct = bool(answered and answers_match(str(ground_truth), executed))
+        tag_correct = answers_match(str(ground_truth), tag_answer)
+        program_correct = programs_match(gold_program, program) if gold_program else None
+
+    tag_exec_disagree = None
+    if executed is not None and tag_answer is not None:
+        tag_exec_disagree = not answers_match(executed, tag_answer)
+
+    cited = extract_evidence_ids(text)
+    ev_p, ev_r = evidence_scores(cited, gold_evidence or []) if not unanswerable else (None, None)
+    grounding = grounding_report(text, user_prompt)
+    return {
+        "response_truncated": text,
+        "refused": refused,
+        "program": program,
+        "program_executed": result.ok if result is not None else False,
+        "exec_error": (result.error if result is not None else ("refused" if refused else "no program")),
+        "executed_answer": executed,
+        "tag_answer": tag_answer,
+        "answered": answered,
+        "correct": correct,
+        "tag_correct": tag_correct,
+        "tag_exec_disagree": tag_exec_disagree,
+        "program_correct": program_correct,
+        "evidence_cited": ",".join(cited) if cited else ("" if cited == [] else None),
+        "evidence_precision": ev_p,
+        "evidence_recall": ev_r,
+        "n_cited_numbers": grounding["n_cited"],
+        "n_ungrounded_numbers": grounding["n_ungrounded"],
+        "ungrounded_number": grounding["hallucinated"],
+        "runaway": is_runaway(raw),
+        "format_ok": refused or program is not None,
+    }

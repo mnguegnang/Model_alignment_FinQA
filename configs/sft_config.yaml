@@ -1,28 +1,47 @@
-# configs/sft_config.yaml
+# configs/sft_config.yaml — SFT on Llama-3-8B base (bf16, LoRA)
 
 model_name_or_path: "meta-llama/Meta-Llama-3-8B"
-output_dir: "./models/sft_finqa_llama3"
+model_revision: null              # null = pinned automatically on first use (state/revisions.json); set a SHA to override
+output_dir: "./models/sft_finqa_v2"            # checkpoints (resume source)
+final_output_dir: "./models/sft_finqa_v2_final"
 hf_hub_repo: "G-Maxime-N/llama3-8b-finqa-sft"
+push_to_hub: false                # opt-in; needs HF_TOKEN in the environment
 
-# LoRA Arguments
-use_peft: true
+# Data (P2-1, P2-2)
+prompt_version: "v2"              # indexed context; target = Evidence ids + program, no numeric answer
+refusal_fraction: 0.15            # 10-20% unanswerable examples, all three types, train split only
+two_step_evidence: false          # P3-1: also train the evidence-selection step (doubles answerable examples)
+val_fraction: 0.05
+seed: 42
+
+# Special tokens (P2-4): "auto" reads results/special_token_norms.json written by
+# scripts/00_check_special_tokens.py and fixes + trains the rows only if they are near zero.
+special_tokens: "auto"            # auto | on | off
+
+# LoRA
 lora_r: 16
 lora_alpha: 32
 lora_dropout: 0.05
-lora_target_modules: ["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"]  # Hu et al. 2022; Dettmers et al. 2023 (QLoRA): MLP layers critical for reasoning tasks
+lora_target_modules: ["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"]
 
-# Training Hyperparameters (single RTX 4090 — 24 GB VRAM)
-num_train_epochs: 2              # Train on the FULL dataset 2 times
-per_device_train_batch_size: 1   # 1 sample per GPU (was 4 × 3 GPUs)
-gradient_accumulation_steps: 48  # Effective batch size = 1 × 1 GPU × 48 = 48 (unchanged)
+# Training (single GPU; effective batch 48)
+num_train_epochs: 2
+per_device_train_batch_size: 1
+gradient_accumulation_steps: 48
 learning_rate: 2.0e-4
 lr_scheduler_type: "cosine"
-warmup_ratio: 0.05               # Warmup for the first 5% of training
-logging_steps: 10
-save_strategy: "epoch"           # Save a checkpoint at the end of each epoch
-eval_strategy: "epoch"           # Validate on the 5% holdout — overfit SFT degrades the DPO reference
+warmup_ratio: 0.05
+logging_steps: 5
+max_length: 2048                  # examples longer than this are dropped (1.3% at v1; recounted and logged)
+bf16: true
+gradient_checkpointing: true
+optim: "paged_adamw_32bit"
+
+# Checkpointing — resumable after interruption. One optimizer step = 48 examples,
+# so save_steps 20 loses at most ~960 examples (~10 min) of work.
+save_strategy: "steps"
+save_steps: 20
+save_total_limit: 3
+eval_strategy: "steps"
+eval_steps: 40
 per_device_eval_batch_size: 1
-bf16: true                       # RTX 4090 supports bfloat16
-max_length: 2048                 # Maximum token length per training sample
-gradient_checkpointing: true     # Recompute activations to save VRAM
-optim: "paged_adamw_32bit"       # Paged optimizer — keeps optimizer states off main VRAM

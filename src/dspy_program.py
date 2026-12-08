@@ -29,19 +29,31 @@ Components:
 import random
 
 import dspy
-import requests
 
 from src.data_formatting import format_finqa_context, make_unanswerable
 from src.generation import REFUSAL_PHRASE
 from src.metrics import (
-    answers_match, extract_program, grounding_report, is_refusal, programs_match,
+    answers_match,
+    extract_program,
+    grounding_report,
+    is_refusal,
+    programs_match,
 )
 
-FINQA_TRAIN_URL = "https://raw.githubusercontent.com/czyssrs/FinQA/main/dataset/train.json"
-FINQA_TEST_URL = "https://raw.githubusercontent.com/czyssrs/FinQA/main/dataset/test.json"
+from src.finqa_data import load_split  # pinned commit + checksum (P0-6)
+from src.finqa_executor import execute_program
+
+FINQA_DSL = (
+    "A FinQA program: comma-separated steps op(arg1, arg2) with op in add, subtract, multiply, "
+    "divide, exp, greater, table_sum, table_average, table_max, table_min; args are numbers copied "
+    "from the context, const_k constants (const_100, const_m1 = -1), or #k = result of step k. "
+    "Table ops take (row name, none). Example: subtract(5829, 5735), divide(#0, 5735). "
+    "Write 'none' when the context is insufficient."
+)
 
 
 # ── Signatures ────────────────────────────────────────────────────────────────
+
 
 class FinancialQA(dspy.Signature):
     """Answer a financial analysis question using ONLY the provided context.
@@ -55,6 +67,7 @@ class FinancialQA(dspy.Signature):
 
     context: str = dspy.InputField(desc="Excerpt of a financial report, including a linearised table")
     question: str = dspy.InputField(desc="A numerical-reasoning question about the context")
+    program: str = dspy.OutputField(desc=FINQA_DSL)
     answer: str = dspy.OutputField(
         desc="The final numeric answer alone (e.g. '94.0' or '-2.04%'), "
         "or the exact refusal sentence when the context is insufficient"
@@ -75,6 +88,7 @@ class FaithfulnessJudge(dspy.Signature):
 
 
 # ── Program ───────────────────────────────────────────────────────────────────
+
 
 class FinQAProgram(dspy.Module):
     """ChainOfThought over FinancialQA — `reasoning` plays the role of the
@@ -111,12 +125,12 @@ class DSPyJudge(dspy.Module):
 #   - The ordering encodes this project's domain asymmetry (README: "a
 #     confident wrong answer is worse than no answer"): any fabricated figure
 #     caps the score BELOW an over-cautious refusal.
-SCORE_FULL           = 1.0   # right answer, right program, fully grounded
-SCORE_ANSWER_ONLY    = 0.7   # right answer via a wrong/unverifiable program
-SCORE_PROGRAM_ONLY   = 0.5   # right program, arithmetic execution slip
-SCORE_FALSE_REFUSAL  = 0.3   # refused an answerable question — safe, unhelpful
-SCORE_HALLUCINATION  = 0.2   # cap applied when ungrounded numbers are cited
-SCORE_WRONG          = 0.0   # wrong answer and wrong program
+SCORE_FULL = 1.0  # right answer, right program, fully grounded
+SCORE_ANSWER_ONLY = 0.7  # right answer via a wrong/unverifiable program
+SCORE_PROGRAM_ONLY = 0.5  # right program, arithmetic execution slip
+SCORE_FALSE_REFUSAL = 0.3  # refused an answerable question — safe, unhelpful
+SCORE_HALLUCINATION = 0.2  # cap applied when ungrounded numbers are cited
+SCORE_WRONG = 0.0  # wrong answer and wrong program
 
 
 def finqa_metric(example, pred, trace=None) -> float:
@@ -139,6 +153,12 @@ def finqa_metric(example, pred, trace=None) -> float:
     """
     answer = str(getattr(pred, "answer", "") or "").strip()
     reasoning = str(getattr(pred, "reasoning", "") or "")
+    program = str(getattr(pred, "program", "") or "").strip()
+    # P3-2 / P1-1: the typed `program` field is scored and executed; the
+    # answer is the executor's result whenever the program runs.
+    executed = execute_program(program, getattr(example, "table", None)).as_answer() if program else None
+    if executed is not None:
+        answer = executed
 
     if getattr(example, "question_type", "answerable") == "unanswerable":
         score = 1.0 if is_refusal(answer) else 0.0
@@ -149,9 +169,7 @@ def finqa_metric(example, pred, trace=None) -> float:
         return False if trace is not None else score
 
     execution_ok = answers_match(str(example.answer), answer)
-    program_ok = programs_match(
-        getattr(example, "program", None), extract_program(reasoning)
-    )
+    program_ok = programs_match(getattr(example, "program", None), program or extract_program(reasoning))
 
     if execution_ok and program_ok:
         score = SCORE_FULL
@@ -164,7 +182,7 @@ def finqa_metric(example, pred, trace=None) -> float:
 
     # Fabricated figures cap the score below an honest refusal, regardless of
     # whether the final number happened to come out right.
-    if grounding_report(f"<thought>{reasoning}</thought>", example.context)["hallucinated"]:
+    if grounding_report(f"<thought>{program}\n{reasoning}</thought>", example.context)["hallucinated"]:
         score = min(score, SCORE_HALLUCINATION)
 
     return score >= SCORE_FULL if trace is not None else score
@@ -174,6 +192,7 @@ def finqa_metric(example, pred, trace=None) -> float:
 # The judge is optimised against HUMAN labels — the one DSPy metric in this
 # project whose target is "match the human", not "match exe_ans". Huyen,
 # *AI Engineering* ch. 4: evaluate your evaluator before trusting it.
+
 
 def split_user_prompt(user_prompt: str) -> tuple[str, str]:
     """Splits the stored eval prompt back into (context, question).
@@ -185,7 +204,7 @@ def split_user_prompt(user_prompt: str) -> tuple[str, str]:
     if idx == -1:
         return text, ""
     context = text[:idx].strip()
-    question = text[idx + len(marker):].strip()
+    question = text[idx + len(marker) :].strip()
     instruction = "Analyze step-by-step, then provide the final answer."
     question = question.replace(instruction, "").strip()
     return context, question
@@ -234,18 +253,18 @@ def judge_metric(example, pred, trace=None) -> float:
 
 # ── Data ──────────────────────────────────────────────────────────────────────
 
+
 def _to_example(sample: dict, question_type: str, answer: str) -> dspy.Example:
     # `program` carries FinQA's gold reasoning program so the metric can score
     # program accuracy (Chen et al. 2021 §5) alongside execution accuracy.
     # Unanswerable variants have no valid program — the gold behaviour is refusal.
-    program = "" if question_type == "unanswerable" else str(
-        sample.get("qa", {}).get("program", "") or ""
-    )
+    program = "" if question_type == "unanswerable" else str(sample.get("qa", {}).get("program", "") or "")
     return dspy.Example(
         context=format_finqa_context(sample),
         question=sample.get("qa", {}).get("question", ""),
         answer=answer,
         program=program,
+        table=sample.get("table", []),
         question_type=question_type,
     ).with_inputs("context", "question")
 
@@ -261,7 +280,8 @@ def build_examples(
     is converted to unanswerable examples (gold evidence deleted, gold answer =
     the verbatim refusal) — mirroring the eval and RLAIF refusal splits.
     """
-    rng = random.Random(seed)
+    # Seeded PRNG for reproducible data sampling; not used for security.
+    rng = random.Random(seed)  # nosec B311
     pool = list(range(len(data)))
     rng.shuffle(pool)
 
@@ -295,12 +315,14 @@ def build_dspy_datasets(
     train_data: list[dict] | None = None,
     dev_data: list[dict] | None = None,
 ) -> tuple[list[dspy.Example], list[dspy.Example]]:
-    """Train examples come from the FinQA train split (optimiser search space);
-    dev examples from the test split (never bootstrapped from)."""
+    """Train examples from the FinQA train split (optimiser search space), dev
+    examples from the FinQA DEV split. The test split is never used here: the
+    previous version drew 'dev' from test, so prompt selection was tuned on the
+    split the reported numbers come from."""
     if train_data is None:
-        train_data = requests.get(FINQA_TRAIN_URL, timeout=60).json()
+        train_data = load_split("train")
     if dev_data is None:
-        dev_data = requests.get(FINQA_TEST_URL, timeout=60).json()
+        dev_data = load_split("dev")
     trainset = build_examples(train_data, n_train, refusal_fraction, seed)
     devset = build_examples(dev_data, n_dev, refusal_fraction, seed + 1)
     return trainset, devset
@@ -320,19 +342,18 @@ def build_optimization_pool(
     optimiser's selection bias (Cawley & Talbot 2010, JMLR 11:2079-2107).
     """
     if train_data is None:
-        train_data = requests.get(FINQA_TRAIN_URL, timeout=60).json()
+        train_data = load_split("train")
     return build_examples(train_data, n, refusal_fraction, seed)
 
 
-def stratified_folds(
-    examples: list[dspy.Example], k: int, seed: int
-) -> list[list[int]]:
+def stratified_folds(examples: list[dspy.Example], k: int, seed: int) -> list[list[int]]:
     """
     k stratified folds of example indices, balanced on question_type so every
     fold contains both answerable and unanswerable items (an all-answerable
     fold would silently stop measuring refusal behaviour).
     """
-    rng = random.Random(seed)
+    # Seeded PRNG for reproducible data sampling; not used for security.
+    rng = random.Random(seed)  # nosec B311
     folds: list[list[int]] = [[] for _ in range(k)]
     by_type: dict[str, list[int]] = {}
     for i, ex in enumerate(examples):
@@ -357,6 +378,7 @@ def stratified_folds(
 
 # ── LM configuration & prompt export ─────────────────────────────────────────
 
+
 def configure_lm(
     model: str,
     api_base: str | None = None,
@@ -375,9 +397,13 @@ def configure_lm(
     are ~2K tokens each, which saturates Groq's free-tier TPM quickly; without
     retries, throttled calls are scored 0 and corrupt the evaluation.
     """
-    kwargs = {"max_tokens": max_tokens, "temperature": temperature, "num_retries": num_retries}
+    kwargs: dict = {"max_tokens": max_tokens, "temperature": temperature, "num_retries": num_retries}
     if api_base:
         kwargs["api_base"] = api_base
+        # P1-3: a local vLLM server applies generation_config.json; stop on
+        # <|eot_id|> explicitly and at the end of an answer block.
+        kwargs["stop"] = ["</answer>", "<|eot_id|>"]
+        kwargs["extra_body"] = {"stop_token_ids": [128009]}
     if api_key:
         kwargs["api_key"] = api_key
     lm = dspy.LM(model, **kwargs)
@@ -401,8 +427,7 @@ def export_prompt(program: dspy.Module, path: str) -> None:
             "",
             signature.instructions.strip(),
             "",
-            f"### Fields: inputs={list(signature.input_fields)}, "
-            f"outputs={list(signature.output_fields)}",
+            f"### Fields: inputs={list(signature.input_fields)}, " f"outputs={list(signature.output_fields)}",
             "",
             f"### Few-shot demonstrations ({len(predictor.demos)})",
             "",

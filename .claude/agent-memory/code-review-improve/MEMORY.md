@@ -1,0 +1,4 @@
+- [Authoritative sources only](feedback_authoritative_sources.md): official docs / tagged source / vendor pages; else UNVERIFIED
+- [RunPod and MLflow facts](project_runpod_mlflow_facts.md): no spot pods, sqlite MLflow, untied lm_head, dep-guard trips on doc text
+- [Baseline 2026-12-08](baseline.md): pre-edit gates, NO SUITE, pinned FinQA checksums
+- [Last review summary](review-summary.md): plan implemented; 58 pass; open items for the pod run

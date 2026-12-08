@@ -1,264 +1,193 @@
-# scripts/03_run_dpo.py
 """
-DPO alignment on top of the SFT policy.
+Stage 3 — DPO on the SFT-merged model with rule-labelled pairs (P2-3).
 
-Reference-model correctness (Rafailov et al. 2023, §4): pi_ref must be the
-*SFT policy*. With TRL, passing a PeftModel (base + SFT adapter) and
-ref_model=None computes reference log-probs by DISABLING the adapter — i.e.
-the KL anchor silently becomes the raw base model, regularising away from the
-SFT formatting. The fix (per TRL PEFT docs): merge the SFT adapter into the
-base model first, then train a FRESH LoRA adapter on the merged model. With
-ref_model=None, TRL's adapter-disabled reference is then exactly the merged
-SFT policy — correct.
+Reference policy: the SFT adapter is merged into the base first; a FRESH LoRA
+adapter is trained on top with ref_model=None, so TRL's adapter-disabled
+reference is exactly the SFT policy (Rafailov et al. 2023; TRL PEFT docs).
 
-The merge step needs full-precision weights (~16GB); it runs automatically
-when the merged model is missing (single-process only). Under torchrun, run
-`python scripts/03_run_dpo.py --merge-only` once first.
+  --merge-only   merge the SFT adapter (bf16, P2-5) and exit; idempotent
 
-The final DPO adapter therefore applies on top of the MERGED SFT model
-(models/llama3-8b-finqa-sft-merged), not the raw Meta-Llama-3-8B base.
+Held-out selection: 10% of pairs (stratified by pair_type, grouped by prompt)
+are the eval_dataset; reward accuracy is logged overall and per pair_type, and
+the checkpoint with the best eval reward accuracy is kept
+(load_best_model_at_end). Selection by dev selective risk across checkpoints
+is available via 05 --split dev.
+
+Resumable: checkpoints every save_steps; restart resumes from the newest one.
+MLflow: run "dpo" (HF callback logs rewards/*, logps/*, eval_*).
 """
-import os
-os.environ.setdefault("HF_HOME", "/workspace/.cache/huggingface")
-os.environ.setdefault("TRANSFORMERS_CACHE", "/workspace/.cache/huggingface/hub")
-os.environ["TOKENIZERS_PARALLELISM"] = "false"
+
+from __future__ import annotations
+
 import argparse
-import yaml
-import torch
-from datasets import load_dataset
-from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
-from peft import PeftModel, LoraConfig, TaskType
-from trl import DPOTrainer, DPOConfig
+import json
+import os
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
+
+from src import tracking  # noqa: E402
+from src.generation import EOT_TOKEN  # noqa: E402
+from src.resume import StageState, atomic_dir_commit, dir_complete, last_checkpoint, mark_dir_complete  # noqa: E402
+from src.runtime import chdir_root, load_config, read_jsonl, set_seed  # noqa: E402
 
 
-def ensure_sft_merged(config: dict) -> str:
-    """
-    Merge the SFT adapter into the base model (bf16) if not already done.
-    Returns the merged model path. Requires ~16GB VRAM or ~32GB RAM.
-    """
-    merged_path = config["sft_merged_path"]
-    if os.path.isfile(os.path.join(merged_path, "config.json")):
-        print(f"SFT-merged model already exists: {merged_path}")
-        return merged_path
-
-    print(f"Merging SFT adapter into base model → {merged_path}")
-    device_map = "cuda" if torch.cuda.is_available() else "cpu"
-    base = AutoModelForCausalLM.from_pretrained(
-        config["base_model_id"],
-        torch_dtype=torch.bfloat16,
-        device_map=device_map,
-    )
-    peft_model = PeftModel.from_pretrained(base, config["sft_adapter_path"])
-    merged = peft_model.merge_and_unload()
-    merged.save_pretrained(merged_path, safe_serialization=True)
-
-    tokenizer = AutoTokenizer.from_pretrained(config["base_model_id"])
-    tokenizer.save_pretrained(merged_path)
-
-    del merged, peft_model, base
-    torch.cuda.empty_cache()
-    print(f"SFT-merged model saved to {merged_path}")
-    return merged_path
+def to_dpo_rows(rows: list[dict], tokenizer) -> list[dict]:
+    out = []
+    for r in rows:
+        prompt = tokenizer.apply_chat_template(
+            [{"role": "user", "content": r["prompt"]}], tokenize=False, add_generation_prompt=True
+        )
+        out.append(
+            {
+                "prompt": prompt,
+                "chosen": r["chosen"] + EOT_TOKEN,  # SFT and generation stop on <|eot_id|>
+                "rejected": r["rejected"] + EOT_TOKEN,
+                "pair_type": r["pair_type"],
+            }
+        )
+    return out
 
 
-def main():
+def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--merge-only", action="store_true",
-                        help="Only merge the SFT adapter into the base model, then exit.")
+    parser.add_argument("--config", default="configs/dpo_config.yaml")
+    parser.add_argument("--merge-only", action="store_true")
+    parser.add_argument("--max-steps", type=int, default=-1, help="smoke runs only")
     args = parser.parse_args()
-    # 1. GPU setup — use DDP only when launched via torchrun with multiple GPUs
-    num_gpus = torch.cuda.device_count()
-    is_distributed = "LOCAL_RANK" in os.environ and num_gpus > 1
-    local_rank = int(os.environ.get("LOCAL_RANK", 0)) if is_distributed else 0
-    torch.cuda.set_device(local_rank)
+    chdir_root()
+    cfg = load_config(args.config)
+    set_seed(42)
 
-    # Only let Process 0 print standard logs to keep the console clean
-    if local_rank != 0:
-        import transformers
-        transformers.utils.logging.set_verbosity_error()
+    from src.model_utils import merge_adapter
 
-    # 2. Load Configuration
-    with open("configs/dpo_config.yaml", "r") as f:
-        config = yaml.safe_load(f)
-
-    # 2b. Ensure the SFT-merged model exists (the DPO base AND the DPO reference).
     if args.merge_only:
-        ensure_sft_merged(config)
+        st = StageState("merge_sft")
+        with tracking.stage_run("merge_sft", params={"adapter": cfg["sft_adapter_path"]}, state=st):
+            merge_adapter(cfg["base_model_id"], cfg["sft_adapter_path"], cfg["sft_merged_path"], cfg.get("model_revision"))
+        st.mark_done()
         return
-    if is_distributed:
-        if not os.path.isfile(os.path.join(config["sft_merged_path"], "config.json")):
-            raise RuntimeError(
-                "SFT-merged model not found. Under torchrun, run the merge once "
-                "in a single process first:  python scripts/03_run_dpo.py --merge-only"
-            )
-    else:
-        ensure_sft_merged(config)
 
-    if local_rank == 0:
-        if is_distributed:
-            print(f"Initializing DPO Training (Distributed Data Parallel) across {num_gpus} GPUs...")
-        else:
-            print(f"Initializing DPO Training (single GPU: {torch.cuda.get_device_name(0)})...")
+    final_dir = Path(cfg["final_output_dir"])
+    state = StageState("dpo")
+    if dir_complete(final_dir):
+        print(f"DPO already complete: {final_dir}")
+        state.mark_done()
+        return
+    if not dir_complete(cfg["sft_merged_path"]):
+        raise RuntimeError("SFT-merged model missing — run: python scripts/03_run_dpo.py --merge-only")
 
-    # 3. Load Dataset
-    if local_rank == 0:
-        print(f"Loading preference data from {config['dataset_path']}...")
-    dpo_dataset = load_dataset("json", data_files=config["dataset_path"], split="train")
+    import pandas as pd
+    from datasets import Dataset
+    from peft import LoraConfig, TaskType
+    from transformers import TrainerCallback
+    from trl import DPOConfig, DPOTrainer
 
-    # 4. Load Tokenizer
-    tokenizer = AutoTokenizer.from_pretrained(config["sft_merged_path"])
-    if tokenizer.pad_token is None:
-        tokenizer.pad_token = tokenizer.eos_token
+    from src.model_utils import load_causal_lm, load_tokenizer
 
-    # Set Llama-3 chat template (base model doesn't have one, only instruct models do)
-    tokenizer.chat_template = (
-        "{% for message in messages %}"
-        "{{ '<|start_header_id|>' + message['role'] + '<|end_header_id|>\\n\\n' + message['content'] + '<|eot_id|>' }}"
-        "{% endfor %}"
-        "{% if add_generation_prompt %}"
-        "{{ '<|start_header_id|>assistant<|end_header_id|>\\n\\n' }}"
-        "{% endif %}"
-    )
-    
-    # 5. Format Dataset for DPO using native Chat template
-    def format_dpo_data(examples):
-        # Process batches: examples is a dict of lists when batched=True
-        prompts = []
-        for prompt in examples["prompt"]:
-            messages = [{"role": "user", "content": prompt}]
-            prompt_formatted = tokenizer.apply_chat_template(
-                messages,
-                tokenize=False,
-                add_generation_prompt=True  # CRITICAL: Primes the model to answer
-            )
-            prompts.append(prompt_formatted)
-        
-        # DPOTrainer concatenates prompt + response internally.
-        # Responses terminate with <|eot_id|> — the turn terminator the chat
-        # template (and SFT) use — NOT <|end_of_text|>; DPO must reinforce
-        # emitting the token that generation actually stops on.
-        eot = "<|eot_id|>"
-        return {
-            "prompt": prompts,
-            "chosen": [f"{chosen}{eot}" for chosen in examples["chosen"]],
-            "rejected": [f"{rejected}{eot}" for rejected in examples["rejected"]],
-        }
+    tokenizer = load_tokenizer(cfg["sft_merged_path"])
+    train_rows = to_dpo_rows(read_jsonl(Path(cfg["train_path"])), tokenizer)
+    eval_rows = to_dpo_rows(read_jsonl(Path(cfg["eval_path"])), tokenizer)
+    print(f"DPO pairs: train {len(train_rows)} | eval {len(eval_rows)}")
+    if not train_rows or not eval_rows:
+        raise RuntimeError("empty preference split — run scripts/01_build_preference_pairs.py")
 
-    # Use reasonable num_proc for stability (4-8 is typically optimal)
-    num_workers = min(8, os.cpu_count() // 2)
-    if local_rank == 0:
-        print(f"Formatting dataset with {num_workers} workers...")
-    
-    dpo_dataset = dpo_dataset.map(
-        format_dpo_data,
-        batched=True,               # faster processing
-        batch_size=100,             # smaller batches for stability
-        num_proc=num_workers,       # parallel but not overwhelming
-        desc="Formatting DPO Data"
-    )
-
-    # 6. Quantization Setup
-    compute_dtype = getattr(torch, config["bnb_4bit_compute_dtype"])
-    bnb_config = BitsAndBytesConfig(
-        load_in_4bit=config["load_in_4bit"],
-        bnb_4bit_quant_type=config["bnb_4bit_quant_type"],
-        bnb_4bit_compute_dtype=compute_dtype,
-        bnb_4bit_use_double_quant=config["bnb_4bit_use_double_quant"],
-    )
-
-    # 7. Load the SFT-MERGED model (not the raw base) — pin to assigned rank
-    # in DDP, let HF pick for single GPU
-    device_map = {"": local_rank} if is_distributed else "auto"
-    model = AutoModelForCausalLM.from_pretrained(
-        config["sft_merged_path"],
-        quantization_config=bnb_config,
-        device_map=device_map,
-    )
-
-    # 8. Fresh LoRA adapter for DPO (passed to DPOTrainer as peft_config).
-    # With ref_model=None, TRL computes reference log-probs with the adapter
-    # disabled → reference = the merged SFT policy, as DPO requires.
+    model = load_causal_lm(cfg["sft_merged_path"], precision=cfg.get("precision", "bf16"), device_map={"": 0}, for_training=True)
     peft_config = LoraConfig(
-        r=config["lora_r"],
-        lora_alpha=config["lora_alpha"],
-        target_modules=config["lora_target_modules"],
-        lora_dropout=config["lora_dropout"],
+        r=cfg["lora_r"],
+        lora_alpha=cfg["lora_alpha"],
+        target_modules=cfg["lora_target_modules"],
+        lora_dropout=cfg["lora_dropout"],
         bias="none",
         task_type=TaskType.CAUSAL_LM,
     )
-
-    # 9. DPO-Specific Training Arguments with GPU optimizations
+    out_dir = cfg["output_dir"]
     training_args = DPOConfig(
-        output_dir=config["output_dir"],
-        per_device_train_batch_size=config["per_device_train_batch_size"],
-        gradient_accumulation_steps=config["gradient_accumulation_steps"],
-        learning_rate=float(config["learning_rate"]),
-        num_train_epochs=config["num_train_epochs"],
-        logging_steps=config["logging_steps"],
-        optim=config["optim"],
-        bf16=config["bf16"],
-        remove_unused_columns=config["remove_unused_columns"],
-        beta=config["beta"],
-        gradient_checkpointing=config["gradient_checkpointing"],
-        ddp_find_unused_parameters=config["ddp_find_unused_parameters"],  # CRITICAL: Prevents DDP hang with LoRA
-        # GPU Performance optimizations
-        dataloader_num_workers=4,           # Parallel data loading per GPU
-        dataloader_pin_memory=True,         # Faster CPU-to-GPU transfer
-        dataloader_prefetch_factor=2,       # Prefetch batches for GPU
+        output_dir=out_dir,
+        run_name="dpo",
+        logging_dir=str(Path(out_dir) / "logs"),
+        per_device_train_batch_size=cfg["per_device_train_batch_size"],
+        per_device_eval_batch_size=cfg["per_device_eval_batch_size"],
+        gradient_accumulation_steps=cfg["gradient_accumulation_steps"],
+        learning_rate=float(cfg["learning_rate"]),
+        num_train_epochs=cfg["num_train_epochs"],
+        max_steps=args.max_steps,
+        logging_steps=cfg["logging_steps"],
+        optim=cfg["optim"],
+        bf16=cfg["bf16"],
+        beta=cfg["beta"],
+        max_length=cfg["max_length"],
+        gradient_checkpointing=cfg["gradient_checkpointing"],
+        gradient_checkpointing_kwargs={"use_reentrant": False},
+        remove_unused_columns=False,
+        save_strategy=cfg["save_strategy"],
+        save_steps=cfg["save_steps"],
+        save_total_limit=cfg["save_total_limit"],
+        eval_strategy=cfg["eval_strategy"],
+        eval_steps=cfg["eval_steps"],
+        load_best_model_at_end=cfg["load_best_model_at_end"],
+        metric_for_best_model=cfg["metric_for_best_model"],
+        greater_is_better=cfg["greater_is_better"],
+        report_to=tracking.trainer_report_to(),
+        seed=42,
     )
-
-    # 10. Initialize DPOTrainer
-    dpo_trainer = DPOTrainer(
+    cols = ["prompt", "chosen", "rejected"]
+    eval_sets = {"all": Dataset.from_list([{k: r[k] for k in cols} for r in eval_rows])}
+    trainer = DPOTrainer(
         model=model,
-        ref_model=None,         # adapter-disabled model = merged SFT policy (correct pi_ref)
+        ref_model=None,
         args=training_args,
-        train_dataset=dpo_dataset,
+        train_dataset=Dataset.from_list([{k: r[k] for k in cols} for r in train_rows]),
+        eval_dataset=eval_sets["all"],
         processing_class=tokenizer,
         peft_config=peft_config,
     )
 
-    # 11. Start Alignment!
-    if local_rank == 0:
-        mode = f"DDP across {num_gpus} GPUs" if is_distributed else "single GPU"
-        print(f"Starting DPO Alignment Training ({mode})...")
-    dpo_trainer.train()
+    by_type: dict[str, list[dict]] = {}
+    for r in eval_rows:
+        by_type.setdefault(r["pair_type"], []).append({k: r[k] for k in cols})
 
-    # 12. Save the final aligned model — absolute path ensures save lands on /workspace
-    if local_rank == 0:
-        project_root = os.path.abspath(os.path.dirname(os.path.dirname(__file__)))
-        final_output_dir = os.path.join(project_root, "models", "dpo_finqa_llama3_aligned_final")
+    class PerTypeEval(TrainerCallback):
+        """Held-out reward accuracy per pair_type at the end of training."""
 
-        print(f"Saving final DPO adapter to: {final_output_dir}")
-        dpo_trainer.model.save_pretrained(final_output_dir)
-        tokenizer.save_pretrained(final_output_dir)
+        def on_train_end(self, args, state, control, **kw):
+            for ptype, rows in by_type.items():
+                m = trainer.evaluate(Dataset.from_list(rows), metric_key_prefix=f"eval_{ptype}")
+                tracking.log_metrics(
+                    {k: v for k, v in m.items() if "rewards/accuracies" in k or "loss" in k}, step=state.global_step
+                )
 
-        # Verify weights were actually written
-        weight_file = os.path.join(final_output_dir, "adapter_model.safetensors")
-        if os.path.isfile(weight_file):
-            size_mb = os.path.getsize(weight_file) / 1024 ** 2
-            print(f"adapter_model.safetensors saved ({size_mb:.1f} MB) — permanent on /workspace.")
-        else:
-            raise RuntimeError(f"Save verification FAILED: {weight_file} not found!")
+    trainer.add_callback(PerTypeEval())
 
-        # Push adapter to HF Hub as permanent off-pod backup
-        hf_token = os.environ.get("HF_TOKEN") or os.environ.get("HF_API_KEY")
-        hf_repo  = config.get("hf_hub_repo")
-        if hf_token and hf_repo:
-            print(f"Pushing DPO adapter to HF Hub: {hf_repo} ...")
-            from huggingface_hub import HfApi
-            api = HfApi(token=hf_token)
-            api.create_repo(repo_id=hf_repo, repo_type="model", exist_ok=True)
-            api.upload_folder(
-                folder_path=final_output_dir,
-                repo_id=hf_repo,
-                token=hf_token,
-                commit_message="Upload DPO LoRA adapter — llama3-8b-finqa-aligned",
-            )
-            print(f"Adapter live at: https://huggingface.co/{hf_repo}")
-        else:
-            print("HF_TOKEN or hf_hub_repo not set — skipping HF Hub push.")
+    with tracking.stage_run("dpo", params={**cfg, "n_train": len(train_rows), "n_eval": len(eval_rows)}, state=state):
+        tracking.log_dataset(pd.DataFrame(train_rows), name="dpo_train", context="training")
+        tracking.log_dataset(pd.DataFrame(eval_rows), name="dpo_eval", context="evaluation")
+        ckpt = last_checkpoint(out_dir)
+        print(f"Resuming from {ckpt}" if ckpt else "Starting DPO from scratch")
+        trainer.train(resume_from_checkpoint=ckpt)
 
-        print(f"DPO Alignment Complete! Model saved to {final_output_dir}")
+        tmp_dir = final_dir.with_name(final_dir.name + ".tmp")
+        trainer.model.save_pretrained(str(tmp_dir))
+        tokenizer.save_pretrained(str(tmp_dir))
+        if not any((tmp_dir / n).exists() for n in ("adapter_model.safetensors", "adapter_model.bin")):
+            raise RuntimeError(f"adapter weights missing in {tmp_dir}")
+        info = {"best_checkpoint": trainer.state.best_model_checkpoint, "best_metric": trainer.state.best_metric}
+        (tmp_dir / "selection.json").write_text(json.dumps(info, indent=2))
+        mark_dir_complete(tmp_dir, stage="dpo", **info)
+        atomic_dir_commit(tmp_dir, final_dir)
+        tracking.log_artifact(final_dir / "selection.json")
+
+    if cfg.get("push_to_hub") and os.environ.get("HF_TOKEN"):
+        from huggingface_hub import HfApi
+
+        api = HfApi()
+        api.create_repo(repo_id=cfg["hf_hub_repo"], repo_type="model", exist_ok=True)
+        api.upload_folder(folder_path=str(final_dir), repo_id=cfg["hf_hub_repo"], commit_message="DPO v2 adapter")
+    state.mark_done()
+    print(f"DPO complete → {final_dir}")
+
 
 if __name__ == "__main__":
     main()

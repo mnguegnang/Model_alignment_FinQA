@@ -1,144 +1,92 @@
-#!/bin/bash
-# run_pipeline.sh — runs DPO → merge → eval → git commit+push sequentially.
-# SFT must already be complete (adapter weights present) before calling this.
-# Usage: bash scripts/run_pipeline.sh
+#!/usr/bin/env bash
+# run_pipeline.sh — the whole pipeline, resumable. Re-run the same command after
+# any interruption (pod stop, OOM, lost SSH): finished stages are skipped, and the
+# running stage resumes from its last checkpoint / last written item.
+#
+#   bash scripts/run_pipeline.sh                    # everything
+#   FORCE_STAGES="score_test visualize" bash scripts/run_pipeline.sh   # redo stages
+#   RUN_JUDGE=1 STOP_POD_AT_END=1 bash scripts/run_pipeline.sh
+#
+# Requires: a Hugging Face token (Runpod secret, `hf auth login`, or .env with chmod 600;
+# see src/hf_auth.py) and the .venv built from uv.lock.
+# Nothing is committed or pushed by this script.
+set -euo pipefail
 
-set -e  # abort on any error
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
 
-cd /workspace/Model_alignment_FinQA
+export HF_HOME="${HF_HOME:-/workspace/hf_cache}"
+export PYTORCH_CUDA_ALLOC_CONF="${PYTORCH_CUDA_ALLOC_CONF:-expandable_segments:True}"
+export MLFLOW_TRACKING_URI="${MLFLOW_TRACKING_URI:-sqlite:///$ROOT/mlflow.db}"
+export MLFLOW_EXPERIMENT_NAME="${MLFLOW_EXPERIMENT_NAME:-finqa-alignment}"
+export TOKENIZERS_PARALLELISM=false
 
-source .venv/bin/activate
+PY="${PY:-$ROOT/.venv/bin/python}"
+[ -x "$PY" ] || { echo "No $PY — run: uv sync --frozen"; exit 1; }
 
-export HF_HOME=/workspace/.cache/huggingface
-export TRANSFORMERS_CACHE=/workspace/.cache/huggingface/hub
-export HF_TOKEN=$(grep '^HF_API_KEY=' .env | cut -d'=' -f2)
-export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
-
-mkdir -p logs results
-
-# ── Step 1: DPO alignment ──────────────────────────────────────────────────
-echo ""
-echo "============================================================"
-echo "  Step 1/4 — DPO Alignment Training"
-echo "============================================================"
-python scripts/03_run_dpo.py 2>&1 | tee logs/dpo_training.log
-
-# Verify DPO adapter saved on /workspace
-if [ ! -f "models/dpo_finqa_llama3_aligned_final/adapter_model.safetensors" ]; then
-    echo "ERROR: DPO adapter weights not found after training. Aborting."
-    exit 1
-fi
-echo "DPO adapter verified: models/dpo_finqa_llama3_aligned_final/adapter_model.safetensors"
-
-# ── Step 2: Merge DPO adapter → standalone model ──────────────────────────
-echo ""
-echo "============================================================"
-echo "  Step 2/4 — Merge DPO LoRA into base model"
-echo "  Saves full merged model + pushes adapter to HF Hub"
-echo "============================================================"
-python scripts/04_merge_adapters.py 2>&1 | tee logs/merge_adapters.log
-
-# Verify merged model saved
-if [ ! -d "models/llama3-8b-finqa-dpo-merged" ]; then
-    echo "ERROR: Merged model directory not found. Aborting."
-    exit 1
-fi
-echo "Merged model verified: models/llama3-8b-finqa-dpo-merged/"
-
-# Verify SFT adapter is present for eval (must have been saved by run_sft.sh)
-if [ ! -f "models/sft_finqa_llama3_final/adapter_model.safetensors" ]; then
-    echo "ERROR: SFT adapter weights not found. Did run_sft.sh complete successfully?"
-    exit 1
-fi
-echo "SFT adapter verified: models/sft_finqa_llama3_final/adapter_model.safetensors"
-
-# ── Step 3: Evaluation ────────────────────────────────────────────────────
-echo ""
-echo "============================================================"
-echo "  Step 3/4 — LLM-as-a-Judge Evaluation (Prometheus 2 local)"
-echo "  100 FinQA test prompts × 3 models (Base / SFT / SFT+DPO)"
-echo "============================================================"
-python scripts/05_llm_judge_eval.py 2>&1 | tee logs/eval_run.log
-
-if [ ! -f "results/eval_scores.csv" ]; then
-    echo "ERROR: eval_scores.csv not produced. Aborting pipeline."
-    exit 1
+# Hugging Face token, never typed on a command line (src/hf_auth.py):
+# HF_TOKEN env (Runpod secret) > `hf auth login` file > HF_TOKEN in .env (mode 600 only).
+# A .env token travels through this pipe only: not printed, not in history, not in argv.
+if [ -z "${HF_TOKEN:-}" ]; then
+  _tok="$("$PY" -m src.hf_auth)" || exit 1
+  if [ -n "$_tok" ]; then export HF_TOKEN="$_tok"; fi
+  unset _tok
 fi
 
-echo ""
-echo "============================================================"
-echo "  Step 3b/4 — Generate Visualizations"
-echo "============================================================"
-python scripts/06_visualize_results.py 2>&1 | tee -a logs/eval_run.log
+# Pre-registered gate thresholds (fixed before any run; do not tune on results).
+SFT_MIN_EOT=0.99        # P2-4 acceptance: >99% of generations end with <|eot_id|>
+SFT_MAX_RUNAWAY=0.01    # P1-3: runaway rate must be ~0
+MAX_FALSE_REFUSAL=0.03  # P2-2 guardrail
 
-# ── Step 4: Git commit and push ───────────────────────────────────────────
-echo ""
-echo "============================================================"
-echo "  Step 4/4 — Git commit and push"
-echo "============================================================"
+mkdir -p logs state
+for s in ${FORCE_STAGES:-}; do rm -f "state/$s.done" "state/$s.json"; done
 
-git add \
-    scripts/generate_data_RLAIF.py \
-    scripts/gen_data_RLAIF.sh \
-    scripts/02_run_sft.py \
-    scripts/03_run_dpo.py \
-    scripts/04_merge_adapters.py \
-    scripts/05_llm_judge_eval.py \
-    scripts/06_visualize_results.py \
-    scripts/run_sft.sh \
-    scripts/run_dpo.sh \
-    scripts/run_eval.sh \
-    scripts/run_pipeline.sh \
-    configs/sft_config.yaml \
-    configs/dpo_config.yaml \
-    configs/eval_config.yaml \
-    src/utils.py \
-    src/metrics.py \
-    Project_notes.md \
-    results/eval_scores.csv \
-    results/eval_scores_chart.png \
-    results/training_curves.png 2>/dev/null || true
+stage() {  # stage <name> <command...>
+  local name="$1"; shift
+  if [ -f "state/$name.done" ]; then echo "── [$name] done, skipping"; return 0; fi
+  echo "════ [$name] $(date -u +%FT%TZ) ════"
+  "$@" 2>&1 | tee -a "logs/$name.log"
+  touch "state/$name.done"
+}
 
-git commit -m "$(cat <<'EOF'
-Revise 02_run_sft.py, and 03_run_dpo.py. Re-run run_sft.sh and run_dpo.sh.
-Complete fine-tuning pipeline: SFT → DPO → merge → Prometheus-2 evaluation
+# 0. CPU checks before any GPU minute is spent
+stage tests             "$PY" -m pytest -q -m "not gpu"
+stage prepare_data      "$PY" scripts/00_prepare_data.py
+stage gpu_check         "$PY" -c "import torch,sys; ok=torch.cuda.is_available(); print('cuda', ok, torch.version.cuda, torch.cuda.get_device_name(0) if ok else ''); sys.exit(0 if ok else 1)"
 
-Training revision (single RTX 4090 vs original 3×A100 cluster):
-- Reduced per_device_train_batch_size 4→1, gradient_accumulation 4→48 to
-  preserve effective batch size of 48 with 1 GPU
-- Enabled gradient_checkpointing and paged_adamw_32bit in SFT and DPO
-- Added PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to shell scripts
+# 1. SFT
+stage check_special_tokens "$PY" scripts/00_check_special_tokens.py
+stage sft               "$PY" scripts/02_run_sft.py
+stage merge_sft         "$PY" scripts/03_run_dpo.py --merge-only
 
-Permanent model saves (02_run_sft.py, 03_run_dpo.py):
-- Absolute paths resolve to /workspace (network volume, persists across pods)
-- Post-save verification raises RuntimeError if adapter_model.safetensors missing
-- HF Hub push after each training run as off-pod backup
+# Gate: SFT must stop cleanly before preference sampling (200 dev items, reused later)
+stage gen_dev_sft_gate  "$PY" scripts/05_generate_responses.py --split dev --models sft --limit 200
+stage score_dev_gate    "$PY" scripts/07_exact_match_eval.py --split dev
+stage gate_sft          "$PY" scripts/gate_check.py --split dev --model sft --min-n 200 \
+                          --min-eot "$SFT_MIN_EOT" --max-runaway "$SFT_MAX_RUNAWAY" --max-false-refusal "$MAX_FALSE_REFUSAL"
 
-Evaluation pipeline (05_llm_judge_eval.py, src/metrics.py):
-- Replaced Groq cloud judge (100K token/day limit) with local Prometheus 2 (7B)
-- Two-pass architecture: inference pass for all models, then single judge pass
-- Prometheus 2 rubrics: faithfulness + reasoning_accuracy (Kim et al. 2024)
-- Fixed: HF_HOME→/workspace, HF_TOKEN from .env, PyTorch cu124 reinstall
-  (torch.version.cuda was 13.0 causing silent CPU fallback on CUDA 12.4 driver)
-- Fixed: apply_chat_template BatchEncoding unwrap, attention_mask in generate()
+# 2. Preferences + DPO
+stage preferences       "$PY" scripts/01_build_preference_pairs.py
+stage dpo               "$PY" scripts/03_run_dpo.py
+stage merge_dpo         "$PY" scripts/04_merge_adapters.py
 
-Pipeline: run_pipeline.sh chains DPO→merge→eval→git push with adapter
-verification guards at each step.
+# 3. Evaluation (dev for tuning, test for reporting — once per configuration)
+stage gen_dev           "$PY" scripts/05_generate_responses.py --split dev --models sft dpo
+stage score_dev         "$PY" scripts/07_exact_match_eval.py --split dev
+if "$PY" -c "import sys,yaml; sys.exit(0 if (yaml.safe_load(open('configs/eval_config.yaml')).get('self_consistency') or {}).get('enabled') else 1)"; then
+  stage tune_abstention "$PY" scripts/11_tune_abstention.py --model dpo
+fi
+stage gen_test          "$PY" scripts/05_generate_responses.py --split test
+stage score_test        "$PY" scripts/07_exact_match_eval.py --split test
+if [ "${RUN_JUDGE:-0}" = "1" ]; then
+  stage judge_test      "$PY" scripts/05b_judge_eval.py --split test
+fi
+stage visualize         "$PY" scripts/06_visualize_results.py --split test
 
-)"
+echo "Pipeline complete. Results: results/test/summary.csv, results/test/paired.csv"
+echo "MLflow UI:  $PY -m mlflow ui --backend-store-uri $MLFLOW_TRACKING_URI --port 5000"
 
-git push
-
-echo ""
-echo "============================================================"
-echo "  Pipeline complete!"
-echo "============================================================"
-echo "Results:"
-echo "  results/eval_scores.csv"
-echo "  results/eval_scores_chart.png"
-echo "  logs/dpo_training.log"
-echo "  logs/merge_adapters.log"
-echo "  logs/eval_run.log"
-echo "HF Hub:"
-echo "  https://huggingface.co/G-Maxime-N/llama3-8b-finqa-sft"
-echo "  https://huggingface.co/G-Maxime-N/llama3-8b-finqa-dpo"
+if [ "${STOP_POD_AT_END:-0}" = "1" ] && [ -n "${RUNPOD_POD_ID:-}" ]; then
+  echo "Stopping pod $RUNPOD_POD_ID (network volume is kept)."
+  runpodctl pod stop "$RUNPOD_POD_ID" || runpodctl stop pod "$RUNPOD_POD_ID"
+fi

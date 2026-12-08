@@ -37,7 +37,9 @@ Artifacts:
   configs/dspy_judge_prompt.md         — human-readable optimised judge prompt
   results/judge_calibration.json       — kappa table for all judges
 """
+
 import os
+
 os.environ.setdefault("HF_HOME", "/workspace/.cache/huggingface")
 import sys
 import json
@@ -52,17 +54,15 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")
 
 from src.metrics import cohen_kappa, weighted_kappa, kappa_bootstrap_ci
 
-
 # ── Data assembly ─────────────────────────────────────────────────────────────
+
 
 def load_joined(labels_path: str, responses_path: str, scores_path: str) -> pd.DataFrame:
     labels = pd.read_csv(labels_path)
     responses = pd.read_csv(responses_path)
     keys = ["model_key", "sample_id"]
 
-    joined = labels.merge(
-        responses[keys + ["user_prompt", "response"]], on=keys, how="inner"
-    )
+    joined = labels.merge(responses[keys + ["user_prompt", "response"]], on=keys, how="inner")
     dropped = len(labels) - len(joined)
     if dropped:
         print(f"WARNING: {dropped} labels had no matching response row — dropped.")
@@ -73,7 +73,8 @@ def load_joined(labels_path: str, responses_path: str, scores_path: str) -> pd.D
             scores[keys + ["faithfulness", "hallucination"]].rename(
                 columns={"faithfulness": "prom_faithfulness", "hallucination": "prom_hallucination"}
             ),
-            on=keys, how="left",
+            on=keys,
+            how="left",
         )
     else:
         print(f"NOTE: {scores_path} not found — Prometheus comparison will be skipped.")
@@ -98,6 +99,7 @@ def stratified_split(df: pd.DataFrame, train_fraction: float, seed: int):
 
 # ── Agreement computation ─────────────────────────────────────────────────────
 
+
 def agreement_row(name: str, human_hall, judge_hall, human_faith, judge_faith) -> dict:
     """Kappa statistics for one judge on paired (human, judge) verdicts.
     Faithfulness pairs where the judge errored (score -1 / None) are excluded."""
@@ -106,10 +108,7 @@ def agreement_row(name: str, human_hall, judge_hall, human_faith, judge_faith) -
     k_hall = cohen_kappa(human_hall, judge_hall)
     lo, hi = kappa_bootstrap_ci(human_hall, judge_hall)
 
-    faith_pairs = [
-        (int(h), int(j)) for h, j in zip(human_faith, judge_faith)
-        if j is not None and 1 <= int(j) <= 5
-    ]
+    faith_pairs = [(int(h), int(j)) for h, j in zip(human_faith, judge_faith) if j is not None and 1 <= int(j) <= 5]
     if faith_pairs:
         h_f, j_f = zip(*faith_pairs)
         k_faith = weighted_kappa(h_f, j_f)
@@ -149,20 +148,17 @@ def run_dspy_judge(judge, df: pd.DataFrame) -> tuple[list, list]:
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
-    )
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--labels", default="results/human_labels.csv")
     parser.add_argument("--responses", default="results/eval_responses.csv")
     parser.add_argument("--scores", default="results/eval_scores.csv")
-    parser.add_argument("--task-lm", default=None,
-                        help="LiteLLM model string for the DSPy judge (see scripts/08)")
+    parser.add_argument("--task-lm", default=None, help="LiteLLM model string for the DSPy judge (see scripts/08)")
     parser.add_argument("--api-base", default=None)
     parser.add_argument("--api-key", default=None)
-    parser.add_argument("--skip-dspy", action="store_true",
-                        help="Only compute Prometheus-vs-human agreement (no LM calls)")
-    parser.add_argument("--train-fraction", type=float, default=0.4,
-                        help="Fraction of labels used as optimiser demos (rest is held out)")
+    parser.add_argument("--skip-dspy", action="store_true", help="Only compute Prometheus-vs-human agreement (no LM calls)")
+    parser.add_argument(
+        "--train-fraction", type=float, default=0.4, help="Fraction of labels used as optimiser demos (rest is held out)"
+    )
     parser.add_argument("--seed", type=int, default=7)
     parser.add_argument("--max-demos", type=int, default=4)
     parser.add_argument("--out-dir", default="models/dspy")
@@ -174,16 +170,13 @@ def main():
 
     if not Path(args.labels).exists():
         raise FileNotFoundError(
-            f"{args.labels} not found — collect human labels first:\n"
-            "  python scripts/09_label_judge_samples.py --n 40"
+            f"{args.labels} not found — collect human labels first:\n" "  python scripts/09_label_judge_samples.py --n 40"
         )
 
     df = load_joined(args.labels, args.responses, args.scores)
-    print(f"{len(df)} human-labeled examples "
-          f"({(df['human_hallucinated'] == 'yes').sum()} hallucinated per human).")
+    print(f"{len(df)} human-labeled examples " f"({(df['human_hallucinated'] == 'yes').sum()} hallucinated per human).")
     if len(df) < 20:
-        print("WARNING: fewer than 20 labels — kappa estimates will be very noisy; "
-              "treat results as directional only.")
+        print("WARNING: fewer than 20 labels — kappa estimates will be very noisy; " "treat results as directional only.")
 
     human_hall_all = (df["human_hallucinated"].str.lower() == "yes").tolist()
     human_faith_all = df["human_faithfulness"].astype(int).tolist()
@@ -193,13 +186,15 @@ def main():
     # ── Prometheus vs human (all labeled rows) ────────────────────────────────
     prom_valid = df[df["prom_hallucination"].isin(["yes", "no"])]
     if len(prom_valid):
-        rows.append(agreement_row(
-            "prometheus (all labels)",
-            (prom_valid["human_hallucinated"].str.lower() == "yes").tolist(),
-            (prom_valid["prom_hallucination"] == "yes").tolist(),
-            prom_valid["human_faithfulness"].astype(int).tolist(),
-            prom_valid["prom_faithfulness"].tolist(),
-        ))
+        rows.append(
+            agreement_row(
+                "prometheus (all labels)",
+                (prom_valid["human_hallucinated"].str.lower() == "yes").tolist(),
+                (prom_valid["prom_hallucination"] == "yes").tolist(),
+                prom_valid["human_faithfulness"].astype(int).tolist(),
+                prom_valid["prom_faithfulness"].tolist(),
+            )
+        )
     else:
         print("No valid Prometheus verdicts joined — skipping Prometheus comparison.")
 
@@ -210,7 +205,11 @@ def main():
 
         import dspy
         from src.dspy_program import (
-            DSPyJudge, judge_metric, build_judge_examples, configure_lm, export_prompt,
+            DSPyJudge,
+            judge_metric,
+            build_judge_examples,
+            configure_lm,
+            export_prompt,
         )
 
         configure_lm(args.task_lm, api_base=args.api_base, api_key=args.api_key)
@@ -224,19 +223,20 @@ def main():
         # Prometheus restricted to the same held-out slice — fair comparison
         prom_held = heldout_df[heldout_df["prom_hallucination"].isin(["yes", "no"])]
         if len(prom_held):
-            rows.append(agreement_row(
-                "prometheus (held-out slice)",
-                (prom_held["human_hallucinated"].str.lower() == "yes").tolist(),
-                (prom_held["prom_hallucination"] == "yes").tolist(),
-                prom_held["human_faithfulness"].astype(int).tolist(),
-                prom_held["prom_faithfulness"].tolist(),
-            ))
+            rows.append(
+                agreement_row(
+                    "prometheus (held-out slice)",
+                    (prom_held["human_hallucinated"].str.lower() == "yes").tolist(),
+                    (prom_held["prom_hallucination"] == "yes").tolist(),
+                    prom_held["human_faithfulness"].astype(int).tolist(),
+                    prom_held["prom_faithfulness"].tolist(),
+                )
+            )
 
         baseline_judge = DSPyJudge()
         print("\nRunning baseline DSPy judge on held-out labels...")
         hall_pred, faith_pred = run_dspy_judge(baseline_judge, heldout_df)
-        rows.append(agreement_row(
-            "dspy judge (baseline)", heldout_hall, hall_pred, heldout_faith, faith_pred))
+        rows.append(agreement_row("dspy judge (baseline)", heldout_hall, hall_pred, heldout_faith, faith_pred))
 
         print("Optimising DSPy judge with BootstrapFewShot against human agreement...")
         train_examples = build_judge_examples(train_df.to_dict("records"))
@@ -249,8 +249,7 @@ def main():
 
         print("Running optimised DSPy judge on held-out labels...")
         hall_pred_o, faith_pred_o = run_dspy_judge(optimized_judge, heldout_df)
-        rows.append(agreement_row(
-            "dspy judge (optimized)", heldout_hall, hall_pred_o, heldout_faith, faith_pred_o))
+        rows.append(agreement_row("dspy judge (optimized)", heldout_hall, hall_pred_o, heldout_faith, faith_pred_o))
 
         out_dir = Path(args.out_dir)
         out_dir.mkdir(parents=True, exist_ok=True)
@@ -266,13 +265,14 @@ def main():
         json.dump(rows, f, indent=2)
 
     print(f"\nCalibration table → {args.results_out}")
-    print("\n── Judge vs Human Agreement "
-          "(kappa: <0.2 slight · 0.2-0.4 fair · 0.4-0.6 moderate · 0.6-0.8 substantial) ──")
+    print("\n── Judge vs Human Agreement " "(kappa: <0.2 slight · 0.2-0.4 fair · 0.4-0.6 moderate · 0.6-0.8 substantial) ──")
     table = pd.DataFrame(rows)
     print(table.to_string(index=False))
-    print("\nDecision rule: report scores only from judges with hallucination kappa "
-          "in the moderate band or above; below that, rely on the deterministic "
-          "metrics (07_exact_match_eval.py).")
+    print(
+        "\nDecision rule: report scores only from judges with hallucination kappa "
+        "in the moderate band or above; below that, rely on the deterministic "
+        "metrics (07_exact_match_eval.py)."
+    )
 
 
 if __name__ == "__main__":

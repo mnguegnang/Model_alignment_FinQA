@@ -1,0 +1,9 @@
+# Project gitleaks config: all default rules, plus 1 path exclusion.
+# .venv/ holds third-party packages installed from uv.lock (gitignored, rebuilt from the lock file).
+# Their test fixtures, license ids and PEM header strings are not project secrets.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "uv virtual environment (third-party code)"
+paths = ['''(^|/)\.venv/''']

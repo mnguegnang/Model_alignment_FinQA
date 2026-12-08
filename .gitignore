@@ -41,3 +41,20 @@ build/
 
 # OS
 .DS_Store
+
+# Environment (uv)
+.venv/
+
+# MLflow (sqlite backend + artifact store) and pipeline progress
+mlflow.db
+mlartifacts/
+mlruns/
+state/
+
+# Regenerable pipeline outputs (large)
+results/responses/
+results/judge/
+data/preferences/
+models/*.tmp/
+
+docs/

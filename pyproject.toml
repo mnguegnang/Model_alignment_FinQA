@@ -1,0 +1,60 @@
+[project]
+name = "model-alignment-finance"
+version = "0.2.0"
+description = "FinQA alignment of Llama-3-8B: SFT, rule-labelled DPO, executed-program evaluation, MLflow tracking"
+readme = "README.md"
+requires-python = ">=3.11,<3.13"
+# Pins: latest mutually compatible releases as of 2026-12-08, checked against each
+# package's declared requirements on PyPI (trl 1.19.0 needs transformers>=4.56.2,
+# accelerate>=1.12.0, datasets>=4.7.0, torch>=2.6.0; vllm 0.34.0 pins torch==2.14.0
+# and transformers<5.23,>=5.16.1, so the whole set follows vLLM's bounds).
+# uv.lock is the source of truth once `uv lock` has resolved it.
+dependencies = [
+    "torch==2.14.0",
+    "transformers==5.22.2",
+    "trl==1.19.0",
+    "peft==0.22.0",
+    "accelerate==1.16.0",
+    "bitsandbytes==0.50.2; sys_platform == 'linux'",
+    "datasets==5.2.0",
+    "huggingface-hub",
+    "mlflow==3.18.0",
+    "psutil",            # MLflow system metrics (CPU/RAM/disk)
+    "nvidia-ml-py; sys_platform == 'linux'",  # MLflow system metrics (GPU)
+    "dspy==3.5.0",
+    "numpy",
+    "pandas",
+    "pyyaml",
+    "requests",
+    "matplotlib",
+    "python-dotenv",
+    "groq",              # optional cloud judge fallback (judge_type: groq)
+]
+
+[project.optional-dependencies]
+vllm = ["vllm==0.34.0"]   # constrained decoding backend (backend: vllm); GPU pod only
+
+[dependency-groups]
+dev = ["pytest", "black", "ruff", "mypy", "bandit", "pip-audit"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "gpu: needs a CUDA GPU and model downloads; excluded with -m 'not gpu'",
+    "smoke: tiny-model end-to-end checks (CPU, offline: the tokenizer and model are built in the test)",
+]
+
+[tool.black]
+line-length = 130
+
+[tool.ruff]
+line-length = 130
+target-version = "py311"
+extend-exclude = ["scripts/legacy", "notebooks"]
+
+[tool.mypy]
+ignore_missing_imports = true
+exclude = ["scripts/legacy"]

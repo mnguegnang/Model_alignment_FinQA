@@ -54,7 +54,9 @@ Cheap smoke test (2 folds, light budget, tiny pool):
   python scripts/08_dspy_optimize.py --task-lm groq/llama-3.1-8b-instant \
       --optimizer bootstrap --k 2 --max-folds 1 --pool-size 20 --num-threads 1
 """
+
 import os
+
 os.environ.setdefault("HF_HOME", "/workspace/.cache/huggingface")
 import sys
 import json
@@ -69,11 +71,15 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")
 import dspy
 
 from src.dspy_program import (
-    FinQAProgram, finqa_metric, build_optimization_pool, build_dspy_datasets,
-    stratified_folds, configure_lm, export_prompt,
+    FinQAProgram,
+    finqa_metric,
+    build_optimization_pool,
+    build_dspy_datasets,
+    stratified_folds,
+    configure_lm,
+    export_prompt,
 )
 from src.metrics import bootstrap_ci
-
 
 # ── Pre-flight & evaluation ───────────────────────────────────────────────────
 
@@ -95,7 +101,7 @@ def preflight_lm_check(lm, task_lm: str, api_base: str | None) -> None:
     print("Pre-flight: probing the task LM ...")
     try:
         reply = lm("Reply with the single word: ready")
-    except Exception as e:                       # noqa: BLE001 — must report any failure
+    except Exception as e:  # noqa: BLE001 — must report any failure
         print(f"\nPRE-FLIGHT FAILED — the task LM is not usable:\n  {type(e).__name__}: {e}\n")
         print("Common causes:")
         if api_base:
@@ -113,8 +119,12 @@ def preflight_lm_check(lm, task_lm: str, api_base: str | None) -> None:
 
 
 def evaluate_program(
-    program, devset, num_threads: int, label: str,
-    quiet: bool = False, max_failure_rate: float = 0.1,
+    program,
+    devset,
+    num_threads: int,
+    label: str,
+    quiet: bool = False,
+    max_failure_rate: float = 0.1,
 ) -> list[float]:
     """
     Runs dspy.Evaluate and returns per-example scores (robust to the
@@ -135,11 +145,11 @@ def evaluate_program(
     )
     result = evaluator(program)
 
-    if hasattr(result, "results"):            # DSPy >= 3.x: EvaluationResult
+    if hasattr(result, "results"):  # DSPy >= 3.x: EvaluationResult
         scores = [float(score) for *_ignored, score in result.results]
-    elif isinstance(result, tuple):           # (score, all_scores)
+    elif isinstance(result, tuple):  # (score, all_scores)
         scores = [float(s) for s in result[1]]
-    else:                                     # bare aggregate — no per-example scores
+    else:  # bare aggregate — no per-example scores
         scores = [float(result) / 100.0] * len(devset)
 
     n_failed = sum(1 for s in scores if s < 0)
@@ -157,8 +167,7 @@ def evaluate_program(
     if not quiet:
         mean = 100.0 * sum(scores) / max(len(scores), 1)
         lo, hi = bootstrap_ci(scores)
-        print(f"[{label}] metric = {mean:.1f}%  "
-              f"(95% CI [{lo * 100:.1f}, {hi * 100:.1f}], n={len(scores)})")
+        print(f"[{label}] metric = {mean:.1f}%  " f"(95% CI [{lo * 100:.1f}, {hi * 100:.1f}], n={len(scores)})")
     return scores
 
 
@@ -213,6 +222,7 @@ def inner_split(examples, inner_val_size: int):
 
 # ── Nested cross-validation ───────────────────────────────────────────────────
 
+
 def run_cross_validation(args, pool) -> dict:
     folds = stratified_folds(pool, args.k, args.seed)
     n_folds = min(args.max_folds, args.k) if args.max_folds else args.k
@@ -229,31 +239,34 @@ def run_cross_validation(args, pool) -> dict:
         inner_train, inner_val = inner_split(rest, args.inner_val_size)
 
         print(f"\n{'=' * 70}")
-        print(f"  Fold {fold_i + 1}/{n_folds} — "
-              f"inner train {len(inner_train)} / inner val {len(inner_val)} / "
-              f"held-out {len(held_out)}")
+        print(
+            f"  Fold {fold_i + 1}/{n_folds} — "
+            f"inner train {len(inner_train)} / inner val {len(inner_val)} / "
+            f"held-out {len(held_out)}"
+        )
         print(f"{'=' * 70}")
 
-        baseline_scores = evaluate_program(
-            FinQAProgram(), held_out, args.num_threads, f"fold {fold_i + 1} baseline")
+        baseline_scores = evaluate_program(FinQAProgram(), held_out, args.num_threads, f"fold {fold_i + 1} baseline")
 
-        print(f"Compiling fold {fold_i + 1} with {args.optimizer}"
-              f"{' (auto=' + args.auto + ')' if args.optimizer == 'mipro' else ''}...")
+        print(
+            f"Compiling fold {fold_i + 1} with {args.optimizer}"
+            f"{' (auto=' + args.auto + ')' if args.optimizer == 'mipro' else ''}..."
+        )
         optimized = compile_program(args, inner_train, inner_val)
 
-        optimized_scores = evaluate_program(
-            optimized, held_out, args.num_threads, f"fold {fold_i + 1} optimized")
+        optimized_scores = evaluate_program(optimized, held_out, args.num_threads, f"fold {fold_i + 1} optimized")
 
         pooled_baseline.extend(baseline_scores)
         pooled_optimized.extend(optimized_scores)
-        fold_rows.append({
-            "fold": fold_i + 1,
-            "n_held_out": len(held_out),
-            "baseline_pct": round(100 * statistics.fmean(baseline_scores), 1),
-            "optimized_pct": round(100 * statistics.fmean(optimized_scores), 1),
-            "delta_pct": round(
-                100 * (statistics.fmean(optimized_scores) - statistics.fmean(baseline_scores)), 1),
-        })
+        fold_rows.append(
+            {
+                "fold": fold_i + 1,
+                "n_held_out": len(held_out),
+                "baseline_pct": round(100 * statistics.fmean(baseline_scores), 1),
+                "optimized_pct": round(100 * statistics.fmean(optimized_scores), 1),
+                "delta_pct": round(100 * (statistics.fmean(optimized_scores) - statistics.fmean(baseline_scores)), 1),
+            }
+        )
 
     # Paired per-example differences (pooled over folds) — see Dietterich 1998
     # note in the module docstring on why this replaces a k-fold paired t-test.
@@ -273,8 +286,7 @@ def run_cross_validation(args, pool) -> dict:
         "optimized_cv_ci95": [round(100 * opt_lo, 1), round(100 * opt_hi, 1)],
         "paired_delta_pct": round(100 * statistics.fmean(differences), 1),
         "paired_delta_ci95": [round(100 * diff_lo, 1), round(100 * diff_hi, 1)],
-        "fold_std_pct": (round(statistics.stdev([r["optimized_pct"] for r in fold_rows]), 1)
-                         if len(fold_rows) > 1 else None),
+        "fold_std_pct": (round(statistics.stdev([r["optimized_pct"] for r in fold_rows]), 1) if len(fold_rows) > 1 else None),
     }
 
 
@@ -284,9 +296,11 @@ def report(cv: dict) -> None:
     print(f"{'=' * 70}")
     print(f"{'fold':>5} {'n':>5} {'baseline':>10} {'optimized':>10} {'delta':>8}")
     for row in cv["folds"]:
-        print(f"{row['fold']:>5} {row['n_held_out']:>5} "
-              f"{row['baseline_pct']:>9.1f}% {row['optimized_pct']:>9.1f}% "
-              f"{row['delta_pct']:>+7.1f}%")
+        print(
+            f"{row['fold']:>5} {row['n_held_out']:>5} "
+            f"{row['baseline_pct']:>9.1f}% {row['optimized_pct']:>9.1f}% "
+            f"{row['delta_pct']:>+7.1f}%"
+        )
 
     print(f"\nbaseline  (CV): {cv['baseline_cv_pct']:.1f}%  95% CI {cv['baseline_cv_ci95']}")
     print(f"optimized (CV): {cv['optimized_cv_pct']:.1f}%  95% CI {cv['optimized_cv_ci95']}")
@@ -300,47 +314,48 @@ def report(cv: dict) -> None:
     elif hi < 0:
         print("\n→ The CI lies below zero: optimisation HURT on held-out data — do not ship it.")
     else:
-        print("\n→ The CI spans zero: no reliable improvement demonstrated. Increase the "
-              "pool/budget, or keep the baseline prompt.")
+        print(
+            "\n→ The CI spans zero: no reliable improvement demonstrated. Increase the "
+            "pool/budget, or keep the baseline prompt."
+        )
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument(
+        "--task-lm",
+        required=True,
+        help="LiteLLM model string for the task model, e.g. " "'openai/llama3-finqa' (vLLM) or 'groq/llama-3.1-8b-instant'",
     )
-    parser.add_argument("--task-lm", required=True,
-                        help="LiteLLM model string for the task model, e.g. "
-                             "'openai/llama3-finqa' (vLLM) or 'groq/llama-3.1-8b-instant'")
     parser.add_argument("--api-base", default=None, help="OpenAI-compatible endpoint (vLLM)")
     parser.add_argument("--api-key", default=None, help="API key for --api-base (vLLM: 'EMPTY')")
-    parser.add_argument("--prompt-lm", default=None,
-                        help="mipro only: stronger model for instruction proposal")
-    parser.add_argument("--mode", choices=["cv", "single", "eval-only"], default="cv",
-                        help="cv: nested k-fold (default). single: one disjoint "
-                             "train/val/test split. eval-only: score the baseline "
-                             "or --load program on the FinQA test devset.")
-    parser.add_argument("--optimizer", choices=["bootstrap", "bootstrap-rs", "mipro"],
-                        default="mipro")
-    parser.add_argument("--auto", choices=["light", "medium", "heavy"], default="medium",
-                        help="mipro search budget (medium: n=12, 18 trials)")
+    parser.add_argument("--prompt-lm", default=None, help="mipro only: stronger model for instruction proposal")
+    parser.add_argument(
+        "--mode",
+        choices=["cv", "single", "eval-only"],
+        default="cv",
+        help="cv: nested k-fold (default). single: one disjoint "
+        "train/val/test split. eval-only: score the baseline "
+        "or --load program on the FinQA test devset.",
+    )
+    parser.add_argument("--optimizer", choices=["bootstrap", "bootstrap-rs", "mipro"], default="mipro")
+    parser.add_argument(
+        "--auto", choices=["light", "medium", "heavy"], default="medium", help="mipro search budget (medium: n=12, 18 trials)"
+    )
     parser.add_argument("--k", type=int, default=5, help="number of outer CV folds")
-    parser.add_argument("--max-folds", type=int, default=None,
-                        help="run only the first N folds (smoke tests / budget caps)")
-    parser.add_argument("--pool-size", type=int, default=750,
-                        help="CV pool size, drawn from the FinQA TRAIN split")
-    parser.add_argument("--inner-val-size", type=int, default=300,
-                        help="optimiser's selection set per fold (MIPROv2 medium wants ~300)")
-    parser.add_argument("--dev-size", type=int, default=200,
-                        help="eval-only/single: dev set size from the FinQA test split")
+    parser.add_argument("--max-folds", type=int, default=None, help="run only the first N folds (smoke tests / budget caps)")
+    parser.add_argument("--pool-size", type=int, default=750, help="CV pool size, drawn from the FinQA TRAIN split")
+    parser.add_argument(
+        "--inner-val-size", type=int, default=300, help="optimiser's selection set per fold (MIPROv2 medium wants ~300)"
+    )
+    parser.add_argument("--dev-size", type=int, default=200, help="eval-only/single: dev set size from the FinQA test split")
     parser.add_argument("--refusal-fraction", type=float, default=0.3)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--max-demos", type=int, default=4)
     parser.add_argument("--num-candidates", type=int, default=8, help="bootstrap-rs only")
     parser.add_argument("--num-threads", type=int, default=8)
-    parser.add_argument("--skip-final-refit", action="store_true",
-                        help="report CV only; do not train the shipped program")
-    parser.add_argument("--skip-preflight", action="store_true",
-                        help="skip the one-call LM reachability probe (not recommended)")
+    parser.add_argument("--skip-final-refit", action="store_true", help="report CV only; do not train the shipped program")
+    parser.add_argument("--skip-preflight", action="store_true", help="skip the one-call LM reachability probe (not recommended)")
     parser.add_argument("--load", default=None, help="program state to evaluate/continue from")
     parser.add_argument("--out-dir", default="models/dspy")
     parser.add_argument("--prompt-export", default="configs/dspy_optimized_prompt.md")
@@ -358,8 +373,10 @@ def main():
     # ── eval-only ─────────────────────────────────────────────────────────────
     if args.mode == "eval-only":
         _, devset = build_dspy_datasets(
-            n_train=1, n_dev=args.dev_size,
-            refusal_fraction=args.refusal_fraction, seed=args.seed,
+            n_train=1,
+            n_dev=args.dev_size,
+            refusal_fraction=args.refusal_fraction,
+            seed=args.seed,
         )
         program = FinQAProgram()
         if args.load:
@@ -370,13 +387,14 @@ def main():
 
     # ── single disjoint 3-way split ───────────────────────────────────────────
     if args.mode == "single":
-        pool = build_optimization_pool(
-            n=args.pool_size, refusal_fraction=args.refusal_fraction, seed=args.seed)
+        pool = build_optimization_pool(n=args.pool_size, refusal_fraction=args.refusal_fraction, seed=args.seed)
         test_size = max(1, len(pool) // 5)
         test_split, remainder = pool[:test_size], pool[test_size:]
         inner_train, inner_val = inner_split(remainder, args.inner_val_size)
-        print(f"single mode — train {len(inner_train)} / val {len(inner_val)} / "
-              f"test {len(test_split)} (all from the FinQA train split)")
+        print(
+            f"single mode — train {len(inner_train)} / val {len(inner_val)} / "
+            f"test {len(test_split)} (all from the FinQA train split)"
+        )
 
         baseline = evaluate_program(FinQAProgram(), test_split, args.num_threads, "baseline")
         optimized = compile_program(args, inner_train, inner_val)
@@ -400,11 +418,12 @@ def main():
         return
 
     # ── nested k-fold CV ──────────────────────────────────────────────────────
-    pool = build_optimization_pool(
-        n=args.pool_size, refusal_fraction=args.refusal_fraction, seed=args.seed)
+    pool = build_optimization_pool(n=args.pool_size, refusal_fraction=args.refusal_fraction, seed=args.seed)
     n_unans = sum(ex.question_type == "unanswerable" for ex in pool)
-    print(f"CV pool: {len(pool)} examples from the FinQA TRAIN split "
-          f"({n_unans} unanswerable). The FinQA test split is untouched.")
+    print(
+        f"CV pool: {len(pool)} examples from the FinQA TRAIN split "
+        f"({n_unans} unanswerable). The FinQA test split is untouched."
+    )
 
     cv = run_cross_validation(args, pool)
     report(cv)
@@ -434,8 +453,10 @@ def main():
         summary["final_program_path"] = str(program_path)
         print(f"\nOptimised program → {program_path}")
         print(f"Prompt export     → {args.prompt_export}")
-        print("NOTE: the CV numbers above estimate this procedure's held-out "
-              "performance; they are NOT a score of this particular artefact.")
+        print(
+            "NOTE: the CV numbers above estimate this procedure's held-out "
+            "performance; they are NOT a score of this particular artefact."
+        )
 
     summary_path = out_dir / "optimization_summary.json"
     with open(summary_path, "w") as f:

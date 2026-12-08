@@ -34,6 +34,7 @@ human_faithfulness (1-5) and human_hallucinated (yes/no). Join this against
 results/eval_scores.csv on (model_key, sample_id) to compute judge-vs-human
 agreement (Cohen's kappa) once labeling is complete.
 """
+
 import os
 import sys
 import argparse
@@ -112,17 +113,13 @@ def label_one(row: pd.Series) -> dict | str | None:
     print(f"  3 = {FAITHFULNESS_RUBRIC['score3']}")
     print(f"  5 = {FAITHFULNESS_RUBRIC['score5']}")
 
-    faith = prompt_choice(
-        "Faithfulness (1-5, 's' to skip, 'q' to quit): ", VALID_FAITH | {"s"}
-    )
+    faith = prompt_choice("Faithfulness (1-5, 's' to skip, 'q' to quit): ", VALID_FAITH | {"s"})
     if faith is None:
         return "QUIT"
     if faith == "s":
         return None
 
-    hall = prompt_choice(
-        "Hallucinated — any number/fact NOT in the context? (y/n, 'q' to quit): ", VALID_HALL
-    )
+    hall = prompt_choice("Hallucinated — any number/fact NOT in the context? (y/n, 'q' to quit): ", VALID_HALL)
     if hall is None:
         return "QUIT"
 
@@ -136,9 +133,7 @@ def label_one(row: pd.Series) -> dict | str | None:
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
-    )
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--responses", default="results/eval_responses.csv")
     parser.add_argument("--out", default="results/human_labels.csv")
     parser.add_argument("--n", type=int, default=40, help="Target calibration-set size (30-50 recommended)")
@@ -147,9 +142,7 @@ def main():
 
     responses_path = Path(args.responses)
     if not responses_path.exists():
-        raise FileNotFoundError(
-            f"{responses_path} not found — run scripts/05_llm_judge_eval.py (Pass 1) first."
-        )
+        raise FileNotFoundError(f"{responses_path} not found — run scripts/05_llm_judge_eval.py (Pass 1) first.")
 
     df = pd.read_csv(responses_path)
     if "question_type" not in df.columns:
