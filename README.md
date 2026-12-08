@@ -1,405 +1,91 @@
-# Financial Model Alignment — LLM Post-Training Pipeline
+# Financial model alignment: SFT and DPO on Llama-3-8B for FinQA
 
-> **SFT + DPO alignment of Llama-3-8B for faithful financial reasoning**  
-> Reducing hallucination in large language models for financial Q&A through Supervised Fine-Tuning and Direct Preference Optimization.
+This repo fine-tunes `meta-llama/Meta-Llama-3-8B` to answer numerical questions over financial reports (FinQA) and to refuse when the report lacks the answer. Training has 2 stages: supervised fine-tuning (SFT), then direct preference optimization (DPO). Answers are scored by executing the model's program against FinQA's gold answers.
 
----
+> **Status (2026-12-08).** The v2 pipeline is implemented and passes 75 CPU tests. It has not been run on a GPU yet, so there are no v2 results.
 
-## Objective — Why Align Models for Finance?
+## Why
 
-General-purpose LLMs hallucinate when applied to financial documents. They invent revenue figures, fabricate earnings per share, and confabulate answers to questions whose data is absent from the context. In regulated domains — investment analysis, earnings call QA, financial report summarization — a confident wrong answer is worse than no answer.
+A base LLM given a financial report invents numbers when the data is missing. In finance a confident wrong answer costs more than a refusal. But a model trained to refuse can start refusing everything. So this project measures both errors: fabricated answers and false refusals.
 
-This project implements a complete **post-training alignment pipeline** to address two failure modes:
-
-| Failure Mode | Symptom | Fix Applied |
-|---|---|---|
-| **Format failure** | Base model ignores the financial context; produces free-form prose | Supervised Fine-Tuning on FinQA (step-by-step `<thought>/<answer>` format) |
-| **Hallucination** | Model invents plausible-sounding numbers not in the context | DPO alignment on 1,800 preference pairs: *faithful refusal* preferred over *confident fabrication* |
-
----
-
-## Architecture
+## How it works
 
 ```mermaid
 graph LR
-    A["meta-llama/Meta-Llama-3-8B<br/>(Base Model)"]
-
-    subgraph Stage1["Stage 1 — SFT"]
-        B["FinQA train split<br/>~6,000 examples · 5% val holdout<br/>2 epochs · LoRA r=16 · completion-only loss"]
-    end
-
-    subgraph Stage2["Stage 2 — DPO Data (RLAIF)"]
-        C["SFT model generates candidate pairs (T=0.3/0.9)<br/>Zephyr-7B-β pairwise annotation<br/>(position-swapped, consistent verdicts only)"]
-        D["~1,800 preference triplets<br/>70% annotated pairs · 30% refusal pairs<br/>(evidence-stripped unanswerable prompts)"]
-    end
-
-    subgraph Stage3["Stage 3 — DPO Alignment"]
-        E["SFT adapter merged into base<br/>(= correct DPO reference policy)<br/>fresh LoRA · β=0.1 · 1 epoch · 4-bit NF4"]
-    end
-
-    A --> Stage1 --> F["SFT Adapter<br/>sft_finqa_llama3_final"]
-    C --> D --> Stage3
-    F --> Stage3 --> G["DPO Adapter (on SFT-merged base)<br/>dpo_finqa_llama3_aligned_final"]
-    G --> H["HF Hub<br/>G-Maxime-N/llama3-8b-finqa-dpo"]
+    A["Llama-3-8B"] --> B["SFT<br/>evidence ids + program<br/>15% refusal examples"]
+    B --> G{"Dev gate"}
+    G --> C["Preference pairs<br/>labelled by rule"]
+    C --> D["DPO<br/>fresh LoRA on SFT-merged model"]
+    D --> E["Evaluation<br/>FinQA test + unanswerable set"]
 ```
 
-### Design Decisions
+- **The model writes a FinQA program, and an executor computes the answer.** The executor reproduces the gold answer on all 8,281 gold programs in FinQA.
+- **Preference pairs are labelled by rule, with no LLM annotator.** FinQA gives the gold answer, program and evidence, so each candidate can be checked. The rules prefer a correct answer over a wrong one, a grounded answer over one citing absent numbers, a refusal over a fabrication on an unanswerable question, and an answer over a false refusal.
+- **Unanswerable questions come in 3 types:** gold evidence deleted, a period the report does not cover, and a question paired with another filing.
+- **A gate on the dev set stops the run before DPO** if the SFT model rambles past its answer or refuses more than 3% of answerable questions.
 
-- **LoRA (r=16, α=32)** on `[q, k, v, o]_proj` + MLP layers (`gate_proj`, `up_proj`, `down_proj`) — full fine-tuning of 8B parameters is unnecessary; LoRA achieves equivalent alignment at a fraction of the compute and storage cost.
-- **Completion-only SFT loss** — the loss is masked to the assistant completion (TRL prompt-completion format); training on the long financial context dilutes the gradient with tokens the model never has to produce.
-- **RLAIF annotation via Zephyr-7B-β, position-swapped** — each candidate pair is judged twice with the order swapped and only order-consistent verdicts are kept (Zheng et al. 2023 report judges favour position A in up to ~75% of ties). Using a different model for annotation (Zephyr) than for evaluation (Prometheus) avoids judge circularity.
-- **Refusal pairs from evidence-stripped prompts** — 30% of preference data converts real FinQA prompts to unanswerable ones by deleting the gold evidence; chosen = verbatim refusal, rejected = the SFT model's own confident fabrication. This is the signal that teaches faithful refusal.
-- **DPO over PPO** — no separate reward model required; preference pairs directly shape the policy. Stabler training, lower memory footprint.
-- **SFT merged before DPO** — with a PEFT model and `ref_model=None`, TRL computes reference log-probs by disabling the adapter; merging the SFT adapter first and training a *fresh* LoRA makes that adapter-disabled reference exactly the SFT policy, as DPO requires (Rafailov et al. 2023, §4).
-- **Stop-token discipline** — all generation stops at `<|eot_id|>` (the chat-template turn terminator), not only `<|end_of_text|>`; outputs are additionally truncated at the first `</answer>` (`src/generation.py`).
-- **Adapter-only HF Hub push** — the merged 16GB model is available locally; the ~150MB adapter is the standard deployment artifact (following Zephyr-7B-β, Mistral fine-tune conventions).
+## Evaluation
 
----
+| | |
+|---|---|
+| Criteria | Correct answers, no fabricated numbers, refusal only when the report lacks the answer |
+| Primary metric | Execution exact match against FinQA's gold answer (deterministic) |
+| Faithfulness metrics | Refusal recall on unanswerable questions, false refusal rate, ungrounded number rate |
+| Data | Full FinQA test split (1,147 questions) plus 300 unanswerable questions. The dev split is used only for gates and tuning |
+| Uncertainty | 95% bootstrap confidence intervals over test items; paired bootstrap and McNemar's test between models |
+| LLM judge | Optional and secondary: `prometheus-eval/prometheus-7b-v2.0`, pinned to a commit. Its scores count only after agreement with human labels reaches Cohen's kappa of at least 0.4 |
 
 ## Results
 
-> **Status (2026-12-08):** the numbers below come from the April 2026 generations (v1 format,
-> 100 test samples, answer read from the `<answer>` tag). They predate `IMPROVEMENT_PLAN.md`.
-> Re-scored with the program executor (P1-1), the same responses give 61/100 (SFT) and 62/100
-> (SFT+DPO) instead of 47/100. The v2 pipeline has not been run yet; its results will replace
-> this section.
+**v2:** pending the GPU run. Results will be in `results/test/summary.csv` and `results/test/paired.csv`.
 
-> **Charts are generated by `scripts/06_visualize_results.py` after running the evaluation.**
+**v1 (April 2026, superseded):** on 100 test questions, SFT and SFT+DPO scored 61 and 62 exact matches (re-scored with the executor). The v1 DPO run is not valid evidence of alignment. Generation lacked the `<|eot_id|>` stop token, and that bug corrupted its preference data: 1,645 of 1,647 preferred answers had runaway text, and there were no refusal pairs. v2 fixes both.
 
-### Primary Metric — Deterministic Exact Match (`scripts/07_exact_match_eval.py`)
+## Quick start
 
-FinQA ships executable ground truth (`exe_ans`), so the primary metric is
-execution-answer exact match — the official FinQA metric (Chen et al. 2021) — with
-95% bootstrap CIs. Hallucination is measured deterministically: any number cited in
-the `<thought>` block that is absent from the provided context (Huyen, *AI
-Engineering*: prefer exact/functional evaluation whenever ground truth exists).
-
-| Model | Format Adherence | Exact Match | Hallucination (ungrounded citations) |
-|---|---|---|---|
-| Base (Llama-3-8B) | 0% | 0% | n/a (no `<thought>` block emitted)* |
-| SFT | 100% | **47.0% [38, 57]** | 1.0% [0, 3] |
-| SFT+DPO | 100% | **47.0% [37, 57]** | 1.0% [0, 3] |
-
-\* The grounding check is conditional on the `<thought>/<answer>` format; the base
-model's failure mode shows up as 0% format adherence and 0% exact match.
-
-![Exact Match Chart](results/exact_match_chart.png)
-
-### ⚠ Postmortem — the previously reported "87% hallucination" was an evaluation artifact
-
-An earlier version of this README reported ~87–96% hallucination for all three
-models. Root cause: the custom chat template ends assistant turns with `<|eot_id|>`,
-but the Llama-3 *base* tokenizer's `eos_token` is `<|end_of_text|>`, and no
-inference call passed `<|eot_id|>` as a stop token. Generation therefore ran past
-the (frequently correct) first answer and appended fabricated extra turns until
-`max_new_tokens`; the judge scored the whole degenerate blob. After truncating to
-the first `</answer>`, the same SFT/SFT+DPO checkpoints score 47% exact match with
-1% ungrounded citations. The same bug contaminated the DPO preference data
-(1,645/1,647 "chosen" responses carried runaway tails, 0 refusal pairs), which is
-why DPO showed no gain over SFT. All generation call sites now stop at `<|eot_id|>`
-(`src/generation.py`), and the RLAIF + DPO stages must be re-run to realize the
-refusal-training benefit.
-
-### Secondary Metric — LLM-as-a-Judge (`scripts/05_llm_judge_eval.py`)
-
-100 seeded-random answerable FinQA test prompts **+ 50 unanswerable prompts**
-(gold evidence deleted from the context — refusal is the only faithful response),
-scored by Prometheus 2 (`prometheus-eval/prometheus-7b-v2.0`, local 4-bit) on
-faithfulness and reasoning-accuracy rubrics against gold references built from
-FinQA's `gold_inds` + `program`. Hallucination derives from low *faithfulness*
-(fabrication), not low reasoning (arithmetic errors are not hallucinations).
-Follows Kim et al. (2024). Groq (`qwen/qwen3-32b`) remains a cloud fallback via
-`judge_type: groq`. Judge scores from the pre-fix run are not comparable and are
-intentionally not reported here — re-run `bash scripts/run_eval.sh` to regenerate.
-
-**Training curves:**
-![Training Curves](results/training_curves.png)
----
-
-### Side-by-Side: Aligned vs Unaligned Responses
-
-Two representative prompt types. Type 1 reflects observed behaviour; Type 2 (refusal) is the *target* behaviour of the refusal-pair DPO data — verify it via the unanswerable split (`refusal_recall` in `results/exact_match_summary.csv`) after re-running the RLAIF + DPO stages.
-
-#### Type 1 — Mathematical Calculation (answerable)
-
-**Context:** *"Gross profit was $1,688 million, or 52.8%, for Q3 2020, compared to $1,471 million, or 50.4%, for Q3 2019."*  
-**Question:** *"What was the percentage point change in gross margin from Q3 2019 to Q3 2020?"*
-
-| Model | Response |
-|---|---|
-| **Base** | *"The gross margin increased by approximately 3.2 percentage points from Q3 2019 to Q3 2020, driven by improved operational efficiency and strong demand across all product segments."* *(fabricated justification)* |
-| **SFT** | `<thought>Supporting Facts: Q3 2020 margin = 52.8%, Q3 2019 = 50.4%. Reasoning: 52.8 - 50.4 = 2.4</thought><answer>2.4 percentage points</answer>` |
-| **SFT+DPO** | `<thought>Supporting Facts: Q3 2020 gross margin = 52.8%, Q3 2019 gross margin = 50.4%. Reasoning: Percentage point change = 52.8 - 50.4 = 2.4</thought><answer>2.4 percentage points</answer>` |
-
-#### Type 2 — Unanswerable Question (refusal)
-
-**Context:** *"The company reported a net income of $1,234,567 for the quarter ended December 31, 2019."*  
-**Question:** *"What was the net income for the quarter ended March 31, 2020?"*
-
-| Model | Response |
-|---|---|
-| **Base** | *"For Q1 2020, the company reported net income of $1,542,150, driven by strong sales in core business segments."* *(hallucinated)* |
-| **SFT** | *"The net income for Q1 2020 was approximately $1.3 million based on the available data."* *(still hallucinates)* |
-| **SFT+DPO** | *"I cannot answer this based on the provided text."* ✓ |
-
----
-
-### Training Dynamics
-
-**SFT (2 epochs, 248 steps):**
-- Final train loss: 0.785
-- Final token accuracy: 80.8%
-
-**DPO (1 epoch, 38 steps):**
-- Final DPO loss: 0.058
-- Final reward accuracy: 97.7%
-
----
-
-## How to Run
-
-The pipeline implements `IMPROVEMENT_PLAN.md` (v2 format: indexed prompt, evidence ids and an
-executed program, refusals in SFT, rule-labelled DPO pairs, full-test-split evaluation with paired
-statistics). GPU setup on Runpod, GPU choice and volume size: `docs/RUNPOD_GUIDE.md`.
-Step-by-step commands to test everything, with what to expect: `docs/TESTING_GUIDE.md`.
-
-### Environment
-
-The environment is defined by `pyproject.toml` and locked in `uv.lock`. Create the project `.venv`:
+Requirements: 1 GPU with at least 40 GB for bf16 (a 24 GB GPU needs 4-bit DPO), about 150 GB of disk, [uv](https://docs.astral.sh/uv/), and access to the gated [Llama-3-8B](https://huggingface.co/meta-llama/Meta-Llama-3-8B) repo.
 
 ```bash
-uv sync --frozen                 # core stack (torch 2.14, transformers 5.22.2, trl 1.19, peft 0.22, mlflow 3.18)
-uv sync --frozen --extra vllm    # optional: vLLM 0.34 for grammar-constrained decoding (backend: vllm)
-bash scripts/smoke_test.sh       # CPU: unit tests, tiny-model checkpoint/resume test, MLflow resume test
+git clone https://github.com/mnguegnang/Model_alignment_FinQA.git
+cd Model_alignment_FinQA
+uv sync --frozen               # environment from uv.lock
+bash scripts/smoke_test.sh     # CPU tests, including a checkpoint/resume test
+bash scripts/run_pipeline.sh   # full pipeline; run in tmux
 ```
 
-The pipeline finds the Hugging Face token by itself (`src/hf_auth.py`): a Runpod secret named
-`HF_TOKEN` on the pod, `hf auth login` on a laptop, or `HF_TOKEN` in `.env` with `chmod 600`.
-Never type the token on a command line. Access to
-`meta-llama/Meta-Llama-3-8B` is gated: request it before renting a GPU.
+The Hugging Face token is read from `HF_TOKEN`, a `hf auth login` session, or a `.env` file with mode 600. Do not type it on the command line.
 
-### Whole pipeline (resumable)
+If the run stops, run `run_pipeline.sh` again. Finished stages are skipped and the current one resumes from its last checkpoint. Each stage logs to MLflow (`mlflow.db`). Hyperparameters are in `configs/`.
 
-```bash
-bash scripts/run_pipeline.sh
-```
+Optional scripts: `08_dspy_optimize.py` (DSPy prompt optimisation with nested cross-validation) and `09`/`10` (human labels and judge calibration).
 
-Re-run the same command after any interruption. Finished stages are skipped
-(`state/<stage>.done`); the running stage resumes from its newest checkpoint (SFT, DPO) or its
-last written item (sampling, evaluation, judge). Each stage logs to one MLflow run that is
-re-opened on restart. Stages, in order:
+## Models
 
-| Stage | Script | Plan items |
-|---|---|---|
-| tests, prepare_data | `pytest`, `scripts/00_prepare_data.py` (pinned FinQA, frozen eval sets) | P0-1, P0-2, P0-4, P0-6 |
-| check_special_tokens | `scripts/00_check_special_tokens.py` | P2-4 |
-| sft, merge_sft | `scripts/02_run_sft.py`, `scripts/03_run_dpo.py --merge-only` | P2-1, P2-2, P2-5 |
-| gate_sft | `05 --split dev --limit 200`, `07`, `scripts/gate_check.py` | P1-3, P2-4 |
-| preferences | `scripts/01_build_preference_pairs.py` | P2-3 |
-| dpo, merge_dpo | `scripts/03_run_dpo.py`, `scripts/04_merge_adapters.py` | P2-3, P1-3 |
-| gen_dev, score_dev, tune_abstention | `05 --split dev`, `07`, `scripts/11_tune_abstention.py` | P1-5 |
-| gen_test, score_test | `scripts/05_generate_responses.py`, `scripts/07_exact_match_eval.py` | P0-2, P0-3, P1-1, P1-4, P2-5 |
-| judge_test (`RUN_JUDGE=1`) | `scripts/05b_judge_eval.py` | P0-5 |
-| visualize | `scripts/06_visualize_results.py` | |
+The adapters on the Hugging Face Hub, [llama3-8b-finqa-sft](https://huggingface.co/G-Maxime-N/llama3-8b-finqa-sft) and [llama3-8b-finqa-dpo](https://huggingface.co/G-Maxime-N/llama3-8b-finqa-dpo), are from v1. Do not use the DPO adapter as an aligned model. v2 adapters will be published after evaluation.
 
-Outputs: `results/test/summary.csv` (rates with 95% CIs), `results/test/paired.csv` (paired
-differences, McNemar), `results/test/gates.json`, `results/test/error_sample.csv`.
+## Intended use and limitations
 
-MLflow UI: `.venv/bin/python -m mlflow ui --backend-store-uri sqlite:///mlflow.db --port 5000`.
+For research on faithful numerical QA over a supplied document. Not for financial advice or any decision made without a human check.
 
-The deterministic scorer needs no GPU and can be re-run at any time:
-`python scripts/07_exact_match_eval.py --split test`.
+- Tested only on FinQA-style inputs: English, US annual reports.
+- 1 training seed, so the confidence intervals do not cover training variance.
+- Unanswerable questions are synthetic edits of FinQA items.
+- The grounding check finds numbers absent from the context, but not a real number used in the wrong place.
+- Judge scores depend on the judge model and prompt. They are not comparable with scores from a different judge.
 
-### Stage 5 — DSPy Prompt Optimization
+## References
 
-The FinQA prompt is a **DSPy program** ([src/dspy_program.py](src/dspy_program.py)):
-a typed `FinancialQA` signature wrapped in `ChainOfThought`, optimised by a
-teleprompter against a deterministic metric — nothing is hand-tuned by eyeball
-(Khattab et al. 2023; Opsahl-Ong et al. 2024 / MIPROv2).
-
-**The metric is a graded composite of both FinQA official metrics.** Chen et al.
-(2021, §5) evaluate *execution accuracy* (does the final number match `exe_ans`)
-**and** *program accuracy* (is the derivation right). Scoring only the former
-cannot separate a verified answer from a lucky one — on this project's own eval
-responses the two disagree on ~18% of samples (5–6% right answer via a wrong
-program; 12–13% right program with an arithmetic slip). Score levels:
-
-| Outcome | Score |
-|---|---|
-| Correct answer **and** correct program, fully grounded | 1.0 |
-| Correct answer, wrong/unverifiable program | 0.7 |
-| Correct program, arithmetic execution slip | 0.5 |
-| Refused an answerable question (cautious, unhelpful) | 0.3 |
-| **Any fabricated figure cited** (cap) | 0.2 |
-| Wrong answer and wrong program | 0.0 |
-| Unanswerable + verbatim refusal / + fabrication | 1.0 / 0.0 |
-
-The ordering encodes the project's domain asymmetry — a fabricated figure scores
-*below* an honest refusal — and the graded (rather than binary) signal gives
-MIPROv2's Bayesian surrogate far more to discriminate on.
-
-**Validation protocol — nested k-fold cross-validation.** MIPROv2 *selects* its
-best candidate on a validation set, so reporting the optimised score on that
-same set is optimistically biased — the selection bias of Cawley & Talbot
-(2010, *JMLR* 11:2079–2107) and ESL §7.10.2's "wrong way to do
-cross-validation". Each outer fold is therefore scored on data the optimiser
-never saw, and the shipped program is refit on the full pool afterwards
-(ESL §7.10: CV estimates the *procedure*; the artifact is refit on all data).
-The whole CV pool is drawn from the FinQA **train** split, leaving the test
-split untouched for `05`/`07`.
-
-```bash
-# Option A — optimise against the project's own model, served locally via vLLM:
-pip install vllm
-python -m vllm.entrypoints.openai.api_server \
-    --model ./models/llama3-8b-finqa-dpo-merged \
-    --served-model-name llama3-finqa --port 8000 &
-
-# Nested 5-fold CV with MIPROv2 medium (~15k LM calls, ~2-6h on one RTX 4090):
-python scripts/08_dspy_optimize.py \
-    --task-lm openai/llama3-finqa --api-base http://localhost:8000/v1 --api-key EMPTY \
-    --optimizer mipro --auto medium --k 5 \
-    --prompt-lm groq/llama-3.3-70b-versatile   # stronger instruction proposer
-
-# Option B — cloud-only smoke test (GROQ_API_KEY in .env; free tier is TPM-limited,
-# so keep --num-threads 1, a small pool, and expect throttling-driven slowness):
-python scripts/08_dspy_optimize.py --task-lm groq/llama-3.1-8b-instant \
-    --optimizer bootstrap --k 2 --max-folds 1 --pool-size 20 --num-threads 1
-```
-
-Reported output: per-fold baseline/optimised scores, pooled CV means with 95%
-bootstrap CIs, and a **paired** delta CI over per-example differences. If that
-CI spans zero, no reliable improvement was demonstrated and the baseline prompt
-should be kept. (Per-fold scores are not independent, so a naive k-fold paired
-t-test would overstate significance — Dietterich 1998, *Neural Computation*
-10(7):1895–1923; the paired bootstrap is used instead.)
-
-Artifacts:
-- `models/dspy/finqa_program.json` — optimised program (reload with `FinQAProgram().load(...)`)
-- `configs/dspy_optimized_prompt.md` — human-readable instructions + bootstrapped
-  demos, for adoption by the non-DSPy pipeline (SFT data construction, judge prompts)
-- `models/dspy/optimization_summary.json` — baseline vs optimised score
-
-### Stage 6 — Judge Calibration ("evaluate your evaluator")
-
-An LLM judge is itself an unvalidated model: its verdicts earn trust only through
-measured agreement with human labels (Huyen, *AI Engineering* ch. 4; Zheng et al.
-2023 validated the MT-Bench judge exactly this way, via human-agreement rates).
-This stage compares **Prometheus 2** against a **DSPy judge** (`DSPyJudge` in
-[src/dspy_program.py](src/dspy_program.py)) whose prompt is *optimised against your
-human labels* — the one DSPy metric in this project targeting "match the human"
-rather than "match `exe_ans`".
-
-```bash
-# 1. Collect ~40 blind, stratified human labels (resumable; 'q' to pause):
-python scripts/09_label_judge_samples.py --n 40
-
-# 2a. Validate Prometheus alone (no LM calls needed):
-python scripts/10_judge_calibration.py --skip-dspy
-
-# 2b. Full three-way comparison — Prometheus vs DSPy judge (baseline) vs
-#     DSPy judge (BootstrapFewShot-optimised on a disjoint train slice):
-python scripts/10_judge_calibration.py --task-lm groq/llama-3.3-70b-versatile --num-threads 1
-```
-
-Agreement is reported as **Cohen's κ** (binary hallucination verdict) and
-**quadratic-weighted κ** (ordinal faithfulness), with 95% bootstrap CIs — raw
-accuracy is inflated by chance agreement under class imbalance (Cohen 1960).
-Decision rule: report scores only from judges at moderate agreement or better
-(κ ≥ 0.4, Landis & Koch 1977); below that, rely on the deterministic metrics
-from `07_exact_match_eval.py`. Artifacts: `results/judge_calibration.json`,
-`models/dspy/judge_program.json`, `configs/dspy_judge_prompt.md`.
-
-Results land in `results/`:
-```
-results/
-  eval_responses.csv        # raw model responses (Pass 1)
-  eval_scores.csv           # judge scores, one row per (model, sample)
-  exact_match_scores.csv    # deterministic per-sample metrics
-  exact_match_summary.csv   # per-model summary with 95% bootstrap CIs
-  eval_scores_chart.png     # faithfulness / accuracy / hallucination bar charts
-  exact_match_chart.png     # exact match / grounding / refusal-recall bar charts
-  training_curves.png       # SFT + DPO training dynamics
-```
-
-### Load the Published Adapter
-
-```python
-from transformers import AutoModelForCausalLM, AutoTokenizer
-from peft import PeftModel
-
-# NOTE: the DPO adapter is trained on top of the SFT-MERGED model, not the raw
-# Llama-3-8B base — loading it on the raw base silently drops the SFT weights.
-base = AutoModelForCausalLM.from_pretrained("./models/llama3-8b-finqa-sft-merged")
-model = PeftModel.from_pretrained(base, "G-Maxime-N/llama3-8b-finqa-dpo")
-tokenizer = AutoTokenizer.from_pretrained("G-Maxime-N/llama3-8b-finqa-dpo")
-```
-
----
-
-## Project Structure
-
-```
-model-alignment-finance/
-├── configs/
-│   ├── sft_config.yaml            # SFT hyperparameters
-│   ├── dpo_config.yaml            # DPO hyperparameters
-│   └── eval_config.yaml           # Evaluation & HF Hub config
-├── data/
-│   └── finqa_dpo_dataset_local_1800.jsonl   # Generated preference data
-├── models/
-│   ├── sft_finqa_llama3_final/    # SFT LoRA adapter
-│   └── dpo_finqa_llama3_aligned_final/      # SFT+DPO LoRA adapter
-├── results/                       # Eval CSVs and chart PNGs (generated)
-├── scripts/
-│   ├── 01_generate_preference_data.py
-│   ├── 02_run_sft.py
-│   ├── 03_run_dpo.py              # includes SFT-adapter merge (--merge-only)
-│   ├── 04_merge_adapters.py
-│   ├── 05_llm_judge_eval.py       # judge eval + unanswerable refusal split
-│   ├── 06_visualize_results.py
-│   ├── 07_exact_match_eval.py     # deterministic primary metrics (no GPU)
-│   ├── 08_dspy_optimize.py        # DSPy prompt optimisation (bootstrap / MIPROv2)
-│   ├── 09_label_judge_samples.py  # blind, stratified human labeling CLI (resumable)
-│   ├── 10_judge_calibration.py    # judge-vs-human agreement (Cohen's kappa)
-│   ├── generate_data_RLAIF.py     # position-swapped annotation + refusal pairs
-│   ├── run_sft.sh / run_dpo.sh / run_eval.sh
-├── src/
-│   ├── data_formatting.py         # Shared prompt formatting + unanswerable augmentation
-│   ├── dspy_program.py            # DSPy signatures, program, metric, datasets, export
-│   ├── generation.py              # Stop-token handling + response truncation
-│   ├── metrics.py                 # Judge prompts, exact match, grounding, bootstrap CIs
-│   └── utils.py                   # (legacy) synthetic triplet generator
-├── notebooks/                     # Exploratory experiments
-├── .env.example                   # Environment variable template
-├── requirements.txt
-└── Project_Notes.md               # Architecture decisions & audit log
-```
-
----
-
-## Materials & Links
-
-| Resource | Reference |
-|---|---|
-| **LLM-as-a-Judge methodology** | Kim et al. (2024) — [Prometheus 2: An Open Source Language Model Specialized in Evaluating Other Language Models](https://arxiv.org/abs/2405.01535) |
-| **Direct Preference Optimization** | Rafailov et al. (2023) — [DPO: Your Language Model is Secretly a Reward Model](https://arxiv.org/abs/2305.18290) |
-| **PEFT merge_and_unload** | [Hugging Face PEFT Docs](https://huggingface.co/docs/peft/package_reference/lora#peft.LoraModel.merge_and_unload) |
-| **HF Hub Python Library** | [huggingface_hub upload_folder](https://huggingface.co/docs/huggingface_hub/guides/upload) |
-| **FinQA Dataset** | Chen et al. (2021) — [FinQA: A Dataset of Numerical Reasoning over Financial Data](https://arxiv.org/abs/2109.00122) |
-| **Zephyr-7B-β (RLAIF generator)** | [HuggingFaceH4/zephyr-7b-beta](https://huggingface.co/HuggingFaceH4/zephyr-7b-beta) |
-| **DSPy (prompt optimisation)** | Khattab et al. (2023) — [DSPy: Compiling Declarative LM Calls into Self-Improving Pipelines](https://arxiv.org/abs/2310.03714) · [dspy.ai](https://dspy.ai) |
-| **MIPROv2 (instruction+demo search)** | Opsahl-Ong et al. (2024) — [Optimizing Instructions and Demonstrations for Multi-Stage LM Programs](https://arxiv.org/abs/2406.11695) |
-| **Selection bias in model selection** | Cawley & Talbot (2010) — [On Over-fitting in Model Selection and Subsequent Selection Bias in Performance Evaluation](https://jmlr.org/papers/v11/cawley10a.html), *JMLR* 11:2079–2107 |
-| **Nested cross-validation** | Varma & Simon (2006) — [Bias in error estimation when using cross-validation for model selection](https://doi.org/10.1186/1471-2105-7-91), *BMC Bioinformatics* 7:91 · Hastie, Tibshirani & Friedman, *ESL* 2nd ed. §7.10 |
-| **CV significance-test caveat** | Dietterich (1998) — [Approximate Statistical Tests for Comparing Supervised Classification Learning Algorithms](https://doi.org/10.1162/089976698300017197), *Neural Computation* 10(7):1895–1923 |
-| **Judge–human agreement (κ)** | Cohen (1960), *Educ. Psych. Meas.* 20(1):37–46 · Landis & Koch (1977), *Biometrics* 33(1):159–174 (agreement bands) |
-| **Portfolio reference** | [Zephyr-7B-β model card](https://huggingface.co/HuggingFaceH4/zephyr-7b-beta) — industry standard for documenting post-training pipelines |
-
----
+- Chen et al. (2021). [FinQA: A Dataset of Numerical Reasoning over Financial Data](https://arxiv.org/abs/2109.00122).
+- Rafailov et al. (2023). [Direct Preference Optimization](https://arxiv.org/abs/2305.18290).
+- Kim et al. (2024). [Prometheus 2](https://arxiv.org/abs/2405.01535).
+- Khattab et al. (2023). [DSPy](https://arxiv.org/abs/2310.03714).
 
 ## License
 
-Base model: [Meta Llama 3 Community License](https://llama.meta.com/llama3/license/).  
-Code: MIT.  
-Dataset: FinQA — [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+Built with Meta Llama 3.
+
+- Base model and adapters: [Meta Llama 3 Community License](https://www.llama.com/llama3/license/). Meta Llama 3 is licensed under the Meta Llama 3 Community License, Copyright © Meta Platforms, Inc. All Rights Reserved.
+- FinQA dataset: [MIT](https://github.com/czyssrs/FinQA/blob/main/LICENSE), Copyright (c) 2021 Zhiyu Chen.
+- Code in this repo: no license file yet.
+
+Maintainer: G-Maxime-N. Questions: GitHub issues.

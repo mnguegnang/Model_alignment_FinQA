@@ -134,3 +134,25 @@ Post-fix suite in the uv `.venv`: 75 passed, 0 skipped.
 - gitleaks: 1 hit, `.env:5`. This is the user's chosen token store (untracked, gitignored, now mode 600). Not excluded from gitleaks on purpose, so an accidental commit would still be caught. Keep it off the pod volume.
 - 2 ruff findings in untouched pre-existing code (10_judge_calibration.py). Low. (The 2 mypy errors are fixed.)
 - Error analysis on v2 outputs has to wait for the pod run. `results/test/error_sample.csv` is generated for it.
+
+## 2026-12-08: README rewritten to match the v2 implementation
+
+- **Severity / Confidence:** High / Confirmed. The old README showed v1 headline numbers (97.7% DPO reward accuracy on training pairs, "1,800 pairs", Zephyr RLAIF labels), scripts that are now in `scripts/legacy/` (`05_llm_judge_eval.py`, `generate_data_RLAIF.py`, `run_*.sh`), illustrative side-by-side outputs that were never generated, "Code: MIT" with no LICENSE file, and FinQA as CC BY 4.0 (the dataset is MIT; CC BY 4.0 covers the paper).
+- **Evidence:** `configs/*.yaml`, `src/preferences.py` (4 rule-based pair types), `src/data_formatting.py:68` (3 unanswerable types), `scripts/run_pipeline.sh` (stages), `src/evaluation.py` (metrics), `src/stats.py` (2,000-resample percentile bootstrap), pytest collection (75), HF Hub API (both v1 adapters public), FinQA LICENSE file and Llama 3 license section 1.b (read by the research agent on 2026-12-08).
+- **Fix applied:** README structure follows the Papers with Code ML Code Completeness Checklist (requirements, training, evaluation, models, results with commands), GitHub "About READMEs" (what, why, getting started, help, maintainer), and model card sections (intended use, out-of-scope use, limitations, evaluation data and metrics). v1 numbers are kept only in a labelled "superseded" section, with both reasons the v1 DPO run is invalid. "Built with Meta Llama 3" and the Llama 3 notice were added (license 1.b.i, 1.b.iii). The writing guide was applied (0 em-dashes, sentence-case headers, digits).
+- **Regression guard:** not applicable (documentation only). Anchors and linked files checked by script.
+- **Files modified:** README.md
+- **Open:** `docs/` is in `.gitignore`, so the 3 linked guides will not exist on GitHub. No LICENSE file. The Hub DPO card tags the raw base as `base_model`.
+
+## 2026-12-08: README shortened; private docs removed
+
+- **Severity / Confidence:** Medium / Confirmed (user request). The README linked 3 guides in the private, gitignored `docs/` folder and was too dense (about 300 lines).
+- **Fix applied:** cut to 89 lines. Removed every `docs/` reference, the stage table, the DSPy metric table, the repo tree and the long postmortem; the v1 summary is kept to 1 paragraph. Structure follows the Papers with Code checklist, GitHub "About READMEs" and model-card sections. Following the AI Engineering material (Huyen; aie-book repo and chapter summaries, read 2026-12-08): evaluation criteria come before methods and data, the deterministic metric is primary, the judge model is named and pinned, and a judge limitation is stated. The aie-book pattern of moving detail into separate docs was not applied, because the user keeps `docs/` private.
+- **Regression guard:** not applicable (documentation only). 0 em-dashes, 0 `docs/` references.
+- **Files modified:** README.md
+
+## 2026-12-08: README quick start missing the clone step
+
+- **Severity / Confidence:** Low / Confirmed (user report). The quick start began with the environment step, so a new reader had no repo to run it in.
+- **Fix applied:** added `git clone https://github.com/mnguegnang/Model_alignment_FinQA.git` and `cd Model_alignment_FinQA` (URL from `git remote -v`). Every file the quick start uses is tracked by git (checked with `git ls-files`).
+- **Files modified:** README.md
