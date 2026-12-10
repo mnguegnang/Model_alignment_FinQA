@@ -40,8 +40,8 @@ PANELS = [
 
 def headline(scored: pd.DataFrame, out: Path) -> Path:
     keys = list(dict.fromkeys(scored["model_key"]))
-    fig, axes = plt.subplots(1, len(PANELS), figsize=(4.2 * len(PANELS), 3.6))
-    for ax, (metric, title) in zip(axes, PANELS):
+    fig, axes = plt.subplots(2, 2, figsize=(10, 7.6))  # 2 panels per row
+    for ax, (metric, title) in zip(axes.flat, PANELS):
         pts, errs = [], [[], []]
         for k in keys:
             g = scored[scored["model_key"] == k]
@@ -62,7 +62,7 @@ def headline(scored: pd.DataFrame, out: Path) -> Path:
             errs[1].append(max(0.0, (hi - p) * 100))
         ax.bar(range(len(keys)), pts, yerr=errs, capsize=4, color="#4C72B0")
         ax.set_xticks(range(len(keys)))
-        ax.set_xticklabels(keys, rotation=20)
+        ax.set_xticklabels(keys, rotation=20, ha="right")
         ax.set_title(title, fontsize=10)
         ax.set_ylabel("%")
     fig.tight_layout()

@@ -1,0 +1,54 @@
+{
+  "model": "sft",
+  "split": "dev",
+  "n": 883,
+  "auroc": 0.7763888888888889,
+  "auroc_ci95": [
+    0.7389013870557698,
+    0.811603840890297
+  ],
+  "vote_share_informative": true,
+  "min_coverage": 0.9,
+  "target_risk": null,
+  "tau": 0.5,
+  "dev_coverage_at_tau": 0.9252548131370328,
+  "dev_selective_risk_at_tau": 0.193390452876377,
+  "dev_selective_risk_no_abstention": 0.22945205479452055,
+  "curve": [
+    {
+      "tau": 0.0,
+      "coverage": 0.9920724801812004,
+      "selective_risk": 0.22945205479452055
+    },
+    {
+      "tau": 0.166667,
+      "coverage": 0.9716874292185731,
+      "selective_risk": 0.21678321678321677
+    },
+    {
+      "tau": 0.333333,
+      "coverage": 0.9716874292185731,
+      "selective_risk": 0.21678321678321677
+    },
+    {
+      "tau": 0.5,
+      "coverage": 0.9252548131370328,
+      "selective_risk": 0.193390452876377
+    },
+    {
+      "tau": 0.666667,
+      "coverage": 0.7791619479048698,
+      "selective_risk": 0.13372093023255813
+    },
+    {
+      "tau": 0.833333,
+      "coverage": 0.7791619479048698,
+      "selective_risk": 0.13372093023255813
+    },
+    {
+      "tau": 1.0,
+      "coverage": 0.6534541336353341,
+      "selective_risk": 0.1022530329289428
+    }
+  ]
+}

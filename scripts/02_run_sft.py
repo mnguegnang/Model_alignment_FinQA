@@ -178,7 +178,6 @@ def main() -> None:
     training_args = SFTConfig(
         output_dir=out_dir,
         run_name="sft",
-        logging_dir=str(Path(out_dir) / "logs"),
         num_train_epochs=cfg["num_train_epochs"],
         max_steps=args.max_steps,
         per_device_train_batch_size=cfg["per_device_train_batch_size"],
@@ -186,7 +185,7 @@ def main() -> None:
         gradient_accumulation_steps=cfg["gradient_accumulation_steps"],
         learning_rate=float(cfg["learning_rate"]),
         lr_scheduler_type=cfg["lr_scheduler_type"],
-        warmup_ratio=cfg["warmup_ratio"],
+        warmup_steps=float(cfg["warmup_ratio"]),  # transformers v5: a float in [0, 1) is a ratio
         logging_steps=cfg["logging_steps"],
         save_strategy=cfg["save_strategy"],
         save_steps=cfg["save_steps"],

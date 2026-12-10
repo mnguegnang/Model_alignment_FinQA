@@ -6,6 +6,7 @@
 #   bash scripts/run_pipeline.sh                    # everything
 #   FORCE_STAGES="score_test visualize" bash scripts/run_pipeline.sh   # redo stages
 #   RUN_JUDGE=1 STOP_POD_AT_END=1 bash scripts/run_pipeline.sh
+#   ABSTAIN_MODEL=sft  model whose dev samples choose τ (default sft; TESTING_GUIDE.md §"Reducing hallucination")
 #
 # Requires: a Hugging Face token (Runpod secret, `hf auth login`, or .env with chmod 600;
 # see src/hf_auth.py) and the .venv built from uv.lock.
@@ -34,7 +35,7 @@ if [ -z "${HF_TOKEN:-}" ]; then
 fi
 
 # Pre-registered gate thresholds (fixed before any run; do not tune on results).
-SFT_MIN_EOT=0.99        # P2-4 acceptance: >99% of generations end with <|eot_id|>
+SFT_MIN_EOT=0.99        # P2-4 acceptance: >99% of generations end cleanly (<|eot_id|> or the </answer> stop string; see gate_check.py)
 SFT_MAX_RUNAWAY=0.01    # P1-3: runaway rate must be ~0
 MAX_FALSE_REFUSAL=0.03  # P2-2 guardrail
 
@@ -73,8 +74,11 @@ stage merge_dpo         "$PY" scripts/04_merge_adapters.py
 # 3. Evaluation (dev for tuning, test for reporting — once per configuration)
 stage gen_dev           "$PY" scripts/05_generate_responses.py --split dev --models sft dpo
 stage score_dev         "$PY" scripts/07_exact_match_eval.py --split dev
+stage tune_consistency  "$PY" scripts/13_tune_consistency_check.py --model "${ABSTAIN_MODEL:-sft}"   # H5, CPU only
 if "$PY" -c "import sys,yaml; sys.exit(0 if (yaml.safe_load(open('configs/eval_config.yaml')).get('self_consistency') or {}).get('enabled') else 1)"; then
-  stage tune_abstention "$PY" scripts/11_tune_abstention.py --model dpo
+  stage tune_abstention "$PY" scripts/11_tune_abstention.py --model "${ABSTAIN_MODEL:-sft}"   # H1
+elif [[ " ${FORCE_STAGES:-} " == *" tune_abstention "* ]]; then
+  echo "WARNING: tune_abstention was forced but self_consistency.enabled is false in configs/eval_config.yaml — H1 skipped, no samples generated."
 fi
 stage gen_test          "$PY" scripts/05_generate_responses.py --split test
 stage score_test        "$PY" scripts/07_exact_match_eval.py --split test

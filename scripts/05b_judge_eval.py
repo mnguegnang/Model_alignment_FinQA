@@ -189,7 +189,8 @@ def main() -> None:
                     f"{key}_judge_parse_errors": float(parse_err.get(key, 0)),
                 }
             )
-        print(wide.groupby("model_key")[["faithfulness", "reasoning_accuracy"]].mean())
+        # parse errors are scored −1: exclude them, as the MLflow metrics above do (§5 issue 5)
+        print(wide.groupby("model_key")[["faithfulness", "reasoning_accuracy"]].agg(lambda c: c[c > 0].mean()))
         print(f"judge_skipped per model: {skipped.to_dict()} | parse errors: {parse_err.to_dict()}")
         tracking.log_artifact(res_dir / "eval_scores.csv")
         tracking.set_tag_safe("judge_validated", "pending_09_10")

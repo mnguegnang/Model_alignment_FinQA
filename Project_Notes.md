@@ -412,6 +412,30 @@ let the pre-flight probe run (do not pass `--skip-preflight`).
 - Real run of `07_exact_match_eval.py` with gold programs attached for 300/300 rows
 - Live Groq run of the nested-CV path
 
+## Rehearsal Run Log (2026-12-09) — transformers 5.22.2 / TRL 1.19.0
+
+### Fixes
+- `02_run_sft.py`, `03_run_dpo.py`: removed `logging_dir` (dropped from `TrainingArguments` in transformers v5; unused, logging goes to MLflow).
+- `02_run_sft.py`: `warmup_ratio` → `warmup_steps=float(cfg["warmup_ratio"])` (v5: a float in [0, 1) is a ratio). Both configs verified to build; 75 CPU tests pass.
+- `gate_check.py`: the SFT gate failed on `eot_rate` 0.97 < 0.99 because the `</answer>` stop string halts refusals before `<|eot_id|>` (6/200 dev refusals; regenerated without the stop string, all 6 emit `<|eot_id|>` next). The 0.99 threshold now applies to `clean_stop_rate` (`eot` or `stop_string`); `eot_rate` is still reported. Re-run on the same scores: PASS (clean_stop 1.00, runaway 0.00, false_refusal 0.03 = limit).
+
+### Results
+- Stage 0b (`00_check_special_tokens.py`): input-embedding norms of tokens 128006/128007/128009 ≈ 1e-21, output ≈ 0.44 → `needs_fix=true`, so SFT applies mean-init (choice 5 below).
+
+### Open
+- `00_check_special_tokens.py` records `commit: null`: transformers v5 no longer sets `config._commit_hash`. The loaded revision is correct (pinned in `state/revisions.json`); record the resolved revision instead.
+
+### Full run result (2026-12-10)
+- All 19 stages done. Test: SFT 74.8% EM, DPO +0.1 pt [−0.3, +0.6] (no effect). Interpretation, defects and next steps (H1–H9): `RESULTS_REPORT.md`; plan status: `IMPROVEMENT_PLAN.md` §8. Figures: `scripts/12_report_figures.py` → `results/figures/`.
+
+- No-retraining hallucination work (H1–H3, H5, H8) implemented: refusal = answer is the sentence; `outcome` column; confidence-target scores; `<model>+abstain` variant; coverage-floor τ (`11 --min-coverage`); SC samples in `<model>.sc.jsonl` sidecars; `13_tune_consistency_check.py` (H5 not adopted on dev); `05 --gold-evidence`. Commands: `TESTING_GUIDE.md` Part C. Final backup: `/workspace/backups/final_2026-12-10_0638.tar`.
+
+- 2026-12-10 H1 adopted on test (τ = 0.5 from dev): risk 23.7% → 19.4%, coverage 93.8%, fabrication 11.7% → 8.3%. README rewritten (one figure: `results/test/headline.png`, no links to ignored docs).
+
+### Environment notes
+- Standalone scripts do not read `.env`: set `PIPELINE_STATE_DIR`, `MLFLOW_TRACKING_URI`, `HF_HOME` and `export HF_TOKEN="$(.venv/bin/python -m src.hf_auth)"` in each new shell (`.env` must be chmod 600). `run_pipeline.sh` does the token step itself.
+- `/workspace` is a GeeseFS (S3) mount without chmod support: huggingface_hub's "Could not set the permissions … .incomplete" warnings are harmless (blob hashes verified).
+
 ## References
 - Zheng et al. (2023) — "Judging LLM-as-a-Judge" (MT-Bench paper)
 - Rafailov et al. (2023) — "Direct Preference Optimization"

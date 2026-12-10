@@ -1,0 +1,5 @@
+comparison,n_answerable,exact_match_diff,exact_match_mcnemar_p,b01_A_wrong_B_right,b10_A_right_B_wrong,selective_risk_diff,selective_risk_diff_excludes_zero,coverage_diff,ct_score_t75_diff,ct_score_t75_diff_excludes_zero,fabrication_diff,fabrication_mcnemar_p
+sft - base,1147,"74.8% [72.2, 77.2]",0.0,858,0,n/a,False,"98.0% [97.1, 98.7]","0.052 [-0.048, 0.147]",False,"11.7% [8.0, 15.3]",0.0
+dpo - sft,1147,"0.1% [-0.3, 0.6]",1.0,5,4,"-0.1% [-0.6, 0.4]",False,"0.0% [-0.3, 0.3]","0.003 [-0.017, 0.024]",False,"1.0% [0.0, 2.3]",0.25
+dpo_merged - dpo,1147,"-0.2% [-0.6, 0.3]",0.72656,3,5,"0.2% [-0.3, 0.6]",False,"0.0% [0.0, 0.0]","-0.007 [-0.024, 0.010]",False,"-0.3% [-1.7, 0.7]",1.0
+sft+abstain - sft,1147,"0.8% [-0.4, 2.0]",0.25287,29,20,"-4.2% [-5.7, -2.8]",True,"-4.2% [-5.6, -2.9]","0.157 [0.104, 0.212]",True,"-3.3% [-5.7, -1.0]",0.01294

@@ -121,3 +121,29 @@ def test_tracking_resumes_same_run(tmp_path, monkeypatch, state_dir):
     assert [m.value for m in client.get_metric_history(rid, "loss")] == [1.0, 0.5]
     r = client.get_run(rid)
     assert r.data.params["lr"] == "1" and r.data.params["new"] == "3" and r.data.tags["resumed_param_conflicts"] == "lr"
+
+
+def test_dpo_per_type_metric_keys():
+    """§5 issue 2: TRL drops metric_key_prefix on reward metrics; every key gets the pair type."""
+    import importlib.util
+    from pathlib import Path
+
+    spec = importlib.util.spec_from_file_location("dpo", Path(__file__).parents[1] / "scripts" / "03_run_dpo.py")
+    dpo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(dpo)
+    t = "refuse_vs_fabricate"
+    assert dpo.per_type_key("eval_rewards/accuracies", t) == f"eval_{t}/rewards/accuracies"
+    assert dpo.per_type_key(f"eval_{t}_loss", t) == f"eval_{t}/loss"
+    assert dpo.per_type_key("eval_logps/chosen", t) == f"eval_{t}/logps/chosen"
+
+
+def test_metric_names_are_mlflow_safe():
+    """'+' (in 'sft+abstain' and rule combinations) is rejected by MLflow's name validation."""
+    from mlflow.utils.validation import _validate_metric_name
+
+    from src.tracking import metric_name
+
+    for key in ("sft+abstain.selective_risk", "uncited_operand+question_year_operand.coverage_cost", "a[0]"):
+        _validate_metric_name(metric_name(key))
+    assert metric_name("sft+abstain.coverage") == "sft_plus_abstain.coverage"
+    assert metric_name("eval_x/rewards/accuracies") == "eval_x/rewards/accuracies"

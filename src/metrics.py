@@ -260,9 +260,25 @@ def extract_final_answer(response: str) -> str | None:
     return match.group(1).strip() if match else None
 
 
+_THOUGHT_BLOCK_RE = re.compile(r"<thought>.*?(?:</thought>|$)", re.DOTALL)
+_ANSWER_TAG_RE = re.compile(r"</?answer>")
+
+
 def is_refusal(text: str) -> bool:
-    """True when the response follows the verbatim refusal contract."""
-    return REFUSAL_PHRASE.lower() in str(text).lower()
+    """True when the model's *answer* is the verbatim refusal sentence.
+
+    v2: the <answer> block holds the sentence. v1 / a stop-string cut: the
+    response, with its <thought> block and answer tags removed, is the sentence.
+    A response that merely contains the sentence elsewhere — e.g. the base model
+    echoing the prompt's instruction 'answer exactly: "I cannot answer …"' — is
+    not a refusal (RESULTS_REPORT.md §5 issue 1; H3)."""
+    phrase = REFUSAL_PHRASE.lower().rstrip(".")
+    text = str(text)
+    answer = extract_final_answer(text)
+    if answer is not None:
+        return answer.strip().strip('"').lower().rstrip(".") == phrase
+    rest = _ANSWER_TAG_RE.sub("", _THOUGHT_BLOCK_RE.sub("", text))
+    return rest.strip().strip('"').lower().rstrip(".") == phrase
 
 
 def answers_match(ground_truth: str, predicted: str | None, rel_tol: float = 0.005) -> bool:
@@ -639,3 +655,56 @@ def score_response(
         "runaway": is_runaway(raw),
         "format_ok": refused or program is not None,
     }
+
+
+# ── Evidence–operand consistency (H5, RESULTS_REPORT.md §6) ──────────────────
+# Every wrong SFT answer uses numbers that exist somewhere in the context, so
+# whole-context grounding cannot see them. These checks compare a program's
+# operands with the evidence the model itself cited, and flag a year named in
+# the question used as an operand (e.g. add(208, 2014)). Flags only: whether a
+# flag triggers abstention is decided on dev (scripts/13_tune_consistency_check.py).
+
+_EVIDENCE_ROW_RE = re.compile(r"^\[((?:table|text)_\d+)\]\s?(.*)$", re.MULTILINE)
+_YEAR_RE = re.compile(r"\b(19\d\d|20\d\d)\b")
+CONSISTENCY_RULES = ("uncited_operand", "question_year_operand")
+
+
+def program_number_operands(program: str | None) -> list[float]:
+    """Literal numeric operands of a FinQA program (no #refs, const_*, row names
+    or trivial constants)."""
+    values = []
+    for match in _PROGRAM_OP_RE.finditer(str(program or "")):
+        for raw in _split_args(match.group(2)):
+            raw = raw.strip()
+            if raw.startswith("#") or raw.lower().startswith("const_"):
+                continue
+            value = normalize_number(raw)
+            if value is not None and abs(value) not in _TRIVIAL_CONSTANTS:
+                values.append(value)
+    return values
+
+
+def evidence_lines(user_prompt: str) -> dict[str, str]:
+    """{'table_3': 'row text', 'text_1': 'sentence', …} from an indexed v2 prompt."""
+    return {m.group(1): m.group(2) for m in _EVIDENCE_ROW_RE.finditer(str(user_prompt))}
+
+
+def consistency_flags(response: str, user_prompt: str, question: str | None) -> dict:
+    """{'uncited_operand': an operand is in neither the cited lines nor the
+    question; 'question_year_operand': an operand equals a year named in the
+    question}. All False when there is no program."""
+    from src.generation import truncate_response
+
+    text = truncate_response(str(response))
+    flags = {rule: False for rule in CONSISTENCY_RULES}
+    program = None if is_refusal(text) else extract_program(text)
+    operands = program_number_operands(program)
+    if not operands:
+        return flags
+    lines = evidence_lines(user_prompt)
+    cited = extract_evidence_ids(text) or []
+    allowed = context_number_set(" ".join(lines.get(c, "") for c in cited)) | context_number_set(question or "")
+    flags["uncited_operand"] = any(not is_grounded(v, allowed) for v in operands)
+    years = {int(y) for y in _YEAR_RE.findall(str(question or ""))}
+    flags["question_year_operand"] = any(v == int(v) and int(v) in years for v in operands)
+    return flags

@@ -7,6 +7,13 @@ Stage gate — stop the pipeline before spending GPU hours on a bad model.
 Reads results/<split>/scores.csv (07). Exit code 0 = pass, 1 = fail, with the
 failing checks printed and logged to MLflow. Thresholds are fixed in
 run_pipeline.sh before any run (pre-registered), not tuned on results.
+
+--min-eot is checked against `clean_stop_rate`: a turn ended by <|eot_id|>, or
+halted by the `</answer>` stop string (src/generation.py STOP_STRINGS). The stop
+string cuts a refusal before the model can emit <|eot_id|>, so counting only
+`eot` failed every refusal (2026-12-09: 6/200 dev refusals; regenerated without
+the stop string, all 6 emitted <|eot_id|> right after `</answer>`). `eot_rate`
+is still reported. Endings by `length` or another eos still count as failures.
 """
 
 from __future__ import annotations
@@ -20,18 +27,21 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from src import tracking  # noqa: E402
 from src.runtime import chdir_root  # noqa: E402
 
+CLEAN_STOPS = ("eot", "stop_string")  # see module docstring
+
 
 def evaluate_gate(df, min_eot: float, max_runaway: float, max_false_refusal: float, min_n: int) -> tuple[bool, dict]:
     a = df[df["question_type"] == "answerable"]
     stats = {
         "n": int(len(df)),
         "eot_rate": float((df["stop_reason"] == "eot").mean()) if len(df) else 0.0,
+        "clean_stop_rate": float(df["stop_reason"].isin(CLEAN_STOPS).mean()) if len(df) else 0.0,
         "runaway_rate": float(df["runaway"].astype(bool).mean()) if len(df) else 1.0,
         "false_refusal_rate": float(a["refused"].astype(bool).mean()) if len(a) else 0.0,
     }
     checks = {
         "n": stats["n"] >= min_n,
-        "eot_rate": stats["eot_rate"] >= min_eot,
+        "clean_stop_rate": stats["clean_stop_rate"] >= min_eot,
         "runaway_rate": stats["runaway_rate"] <= max_runaway,
         "false_refusal_rate": stats["false_refusal_rate"] <= max_false_refusal,
     }

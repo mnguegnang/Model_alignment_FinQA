@@ -1,0 +1,4 @@
+{
+  "base": "meta-llama/Meta-Llama-3-8B",
+  "adapter": "./models/sft_finqa_v2_final"
+}

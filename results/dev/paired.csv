@@ -1,0 +1,2 @@
+comparison,n_answerable,exact_match_diff,exact_match_mcnemar_p,b01_A_wrong_B_right,b10_A_right_B_wrong,selective_risk_diff,selective_risk_diff_excludes_zero,coverage_diff,ct_score_t75_diff,ct_score_t75_diff_excludes_zero,fabrication_diff,fabrication_mcnemar_p
+dpo - sft,883,"-0.3% [-0.9, 0.2]",0.45312,2,5,"0.4% [-0.2, 0.9]",False,"0.0% [0.0, 0.0]","-0.014 [-0.036, 0.009]",False,"0.0% [0.0, 0.0]",1.0

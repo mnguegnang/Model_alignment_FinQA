@@ -1,0 +1,25 @@
+{
+  "threshold": 0.03,
+  "models": {
+    "base": {
+      "false_refusal_rate": 0.0,
+      "false_refusal_ok": true
+    },
+    "sft": {
+      "false_refusal_rate": 0.013077593722755012,
+      "false_refusal_ok": true
+    },
+    "sft+abstain": {
+      "false_refusal_rate": 0.013077593722755012,
+      "false_refusal_ok": true
+    },
+    "dpo": {
+      "false_refusal_rate": 0.013077593722755012,
+      "false_refusal_ok": true
+    },
+    "dpo_merged": {
+      "false_refusal_rate": 0.013077593722755012,
+      "false_refusal_ok": true
+    }
+  }
+}

@@ -109,6 +109,5 @@ def auroc(scores: Sequence[float] | np.ndarray, labels: Sequence[bool] | np.ndar
 def fmt_ci(point: float, lo: float, hi: float, pct: bool = True) -> str:
     if math.isnan(point):
         return "n/a"
-    f = 100.0 if pct else 1.0
-    unit = "%" if pct else ""
-    return f"{point * f:.1f}{unit} [{lo * f:.1f}, {hi * f:.1f}]"
+    f, unit, d = (100.0, "%", 1) if pct else (1.0, "", 3)
+    return f"{point * f:.{d}f}{unit} [{lo * f:.{d}f}, {hi * f:.{d}f}]"

@@ -12,11 +12,14 @@ backend: "hf"                     # hf | vllm (vllm requires merged models: mode
 max_new_tokens: 384
 temperature: 0.0                  # greedy
 constrained: true                 # P1-4: vllm → regex-guided decoding; hf → grammar check, violation = abstain
-self_consistency:                 # P1-5 (k x generation cost)
-  enabled: false
-  k: 5
+self_consistency:                 # P1-5 / H1 (k x generation cost)
+  enabled: true
+  k: 6                            # as in the preference stage, where agreement gave AUROC 0.79
   temperature: 0.7
+  models: [sft]                   # who gets the k samples (null = every model); greedy answers are reused
   tau: null                       # set from results/abstention_tuning.json (scripts/11_tune_abstention.py, dev only)
+consistency_check:                # H5: evidence–operand rules (src/metrics.py: consistency_flags)
+  rules: null                     # null = results/consistency_check.json (scripts/13, dev only); [] = off
 two_step_evidence: false          # P3-1 inference (model must be trained with two_step_evidence)
 
 # ─── Models (precision recorded per row — P2-5) ─────────────────────────────

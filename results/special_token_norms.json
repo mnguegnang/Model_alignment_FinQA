@@ -1,0 +1,19 @@
+{
+  "model": "meta-llama/Meta-Llama-3-8B",
+  "commit": null,
+  "norms": {
+    "128006": {
+      "input_norm": 1.7101197819097e-21,
+      "output_norm": 0.4408619999885559
+    },
+    "128007": {
+      "input_norm": 1.6853580818053111e-21,
+      "output_norm": 0.4408634901046753
+    },
+    "128009": {
+      "input_norm": 1.6678061412343098e-21,
+      "output_norm": 0.4408620297908783
+    }
+  },
+  "needs_fix": true
+}

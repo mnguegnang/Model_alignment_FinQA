@@ -58,3 +58,7 @@ data/preferences/
 models/*.tmp/
 
 docs/
+# Local-only reports (not pushed)
+RESULTS_REPORT.md
+TESTING_GUIDE.md
+models/*/README.md

@@ -34,6 +34,14 @@ from src.resume import StageState, atomic_dir_commit, dir_complete, last_checkpo
 from src.runtime import chdir_root, load_config, read_jsonl, set_seed  # noqa: E402
 
 
+def per_type_key(key: str, ptype: str) -> str:
+    """'eval_rewards/accuracies' or 'eval_<ptype>_loss' → 'eval_<ptype>/rewards/accuracies', 'eval_<ptype>/loss'."""
+    for prefix in (f"eval_{ptype}_", f"eval_{ptype}/", "eval_"):
+        if key.startswith(prefix):
+            return f"eval_{ptype}/{key[len(prefix):]}"
+    return f"eval_{ptype}/{key}"
+
+
 def to_dpo_rows(rows: list[dict], tokenizer) -> list[dict]:
     out = []
     for r in rows:
@@ -107,7 +115,6 @@ def main() -> None:
     training_args = DPOConfig(
         output_dir=out_dir,
         run_name="dpo",
-        logging_dir=str(Path(out_dir) / "logs"),
         per_device_train_batch_size=cfg["per_device_train_batch_size"],
         per_device_eval_batch_size=cfg["per_device_eval_batch_size"],
         gradient_accumulation_steps=cfg["gradient_accumulation_steps"],
@@ -150,13 +157,20 @@ def main() -> None:
         by_type.setdefault(r["pair_type"], []).append({k: r[k] for k in cols})
 
     class PerTypeEval(TrainerCallback):
-        """Held-out reward accuracy per pair_type at the end of training."""
+        """Held-out reward accuracy, margins and log-probabilities per pair_type
+        at the end of training. TRL names its reward metrics 'eval_rewards/…'
+        whatever metric_key_prefix is, so every key is re-prefixed with the pair
+        type before logging (RESULTS_REPORT.md §5 issue 2); chosen/rejected
+        log-probabilities are kept so a falling chosen likelihood is visible (H7f)."""
+
+        KEEP = ("rewards/", "logps/", "loss")
 
         def on_train_end(self, args, state, control, **kw):
             for ptype, rows in by_type.items():
                 m = trainer.evaluate(Dataset.from_list(rows), metric_key_prefix=f"eval_{ptype}")
                 tracking.log_metrics(
-                    {k: v for k, v in m.items() if "rewards/accuracies" in k or "loss" in k}, step=state.global_step
+                    {per_type_key(k, ptype): v for k, v in m.items() if any(s in k for s in self.KEEP)},
+                    step=state.global_step,
                 )
 
     trainer.add_callback(PerTypeEval())

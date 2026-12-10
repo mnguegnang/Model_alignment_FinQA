@@ -336,6 +336,33 @@ Rules for every step: tune on FinQA dev (883 examples), report on test once per 
 - **Zephyr annotation prompt truncation at 3,072 tokens**: with the Zephyr tokenizer, 9 of the 1,647 stored pairs (0.55%) exceed it once candidates are cut by `truncate_response`, which the current code does. Without that cut it would be 83 (5.0%), so keep the cut. P2-3 removes most Zephyr calls anyway.
 - **Leniency of the number-grounding check**: a random integer in [11, 999] is accepted as grounded in about 1.9% of cases, despite the unit rescaling factors. The check is strict enough; its limit is scope (Section 1, item 3), not leniency.
 
+## 8. Implementation status (audit of 2026-12-10)
+
+Audit of the current code against every item above, checked against the artifacts of the first full v2 run (2026-12-09 → 12-10, transformers 5.22.2, TRL 1.19.0; 75 CPU tests pass). "Accepted" means the item's own **Accept when** criterion is met by the run. Interpretation of the results, issues found and next steps are in [RESULTS_REPORT.md](RESULTS_REPORT.md); new proposals there (H1–H9) do not repeat these items.
+
+| Item | Status | Evidence | Gap |
+|---|---|---|---|
+| P0-1 join on uid | ✅ Implemented, accepted | `src/evaluation.py:41-46` raises `JoinError`; tests `test_join_on_uid_with_shuffled_order`, `test_join_fails_loudly` | — |
+| P0-2 full split, paired stats | ✅ Implemented, accepted | `results/test/summary.csv`: 1,147 + 300 per model; `paired.csv` dpo − sft with CI and McNemar | Output file is `results/test/summary.csv`, not `exact_match_summary.csv` |
+| P0-3 named rates | ✅ Implemented, accepted | All six rates with bootstrap CIs in `summary.csv` (`src/evaluation.py:93-136`) | Base row's refusal rates are scoring artifacts (RESULTS_REPORT §5.1) |
+| P0-4 unanswerable split | ✅ Implemented, accepted | Leak filter `src/data_formatting.py:194-246`; two new generators `:249-299`; test `test_deletion_leak_is_zero_on_test`; per-type recall columns | Evidence-deleted recall only 68% (SFT) |
+| P0-5 Prometheus format | ⚠️ Implemented, not accepted | Mistral template + system message `scripts/05b_judge_eval.py:42-56`; no truncation `:131`; `judge_skipped` recorded (2 per model) | 1 parse error (base); judge calibration (`09`/`10`, κ ≥ 0.4) never run |
+| P0-6 reproducibility | ✅ Implemented, accepted | Exact pins (`pyproject.toml`, `uv.lock`); FinQA commit + SHA-256 `src/finqa_data.py:22-30`; one chat template `src/data_formatting.py:50`; tests run first and `07` in `run_pipeline.sh`; no auto push | — |
+| P1-1 execute the program | ✅ Implemented, accepted | `src/finqa_executor.py`; `test_executor_reproduces_every_gold_program`; 0 arithmetic errors among 266 wrong SFT answers | `tag_answer_exact_match` / `tag_exec_disagreement` empty: v2 targets have no `<answer>` number |
+| P1-2 no repetition penalty | ✅ Implemented, accepted | No `repetition_penalty` in any active `generate` call; `test_no_repetition_penalty_and_stop_strings` | The 1.1-vs-1.0 comparison was not run (moot) |
+| P1-3 stop tokens | ✅ Implemented, accepted | `generation_config.json` eos [128001, 128009]; test runaway 0.0% for all fine-tuned models | — |
+| P1-4 constrained operands | ⚠️ Implemented differently | `backend: "hf"` → grammar checked after decoding, violation = abstention (`Project_Notes.md` choice 3); `grammar_violation_rate` 0.6% | No decode-time constraint; no paired unconstrained run, so acceptance not tested |
+| P1-5 abstain on disagreement | ⏸ Implemented, **disabled** | `configs/eval_config.yaml:15-19` `enabled: false`; stage `tune_abstention` skipped | Never run; RESULTS_REPORT §3.5 measures AUROC 0.79 for agreement on train prompts (proposal H1) |
+| P2-1 derivable SFT target | ⚠️ Implemented, not accepted | `src/data_formatting.py:97-179`; tests on the v2 prompt/target; evidence P/R 93.3% / 87.5% | No v1-vs-v2 paired comparison on dev |
+| P2-2 refusal in SFT | ⚠️ Partially accepted | 1,035 of 6,885 SFT examples (15.0%) are refusals; false refusal 1.3% ≤ 3% | "Refusal recall rises" cannot be shown: no no-refusal baseline on this split |
+| P2-3 rule-labelled DPO | ⚠️ Implemented differently, not accepted | `src/preferences.py`; 1,251 + 140 pairs; no Zephyr; checkpoint chosen by held-out reward accuracy (`Project_Notes.md` choices 2, 4) | No measurable gain: dpo − sft +0.1 pt [−0.3, +0.6], fabrication +1.0 pt [0.0, +2.3] |
+| P2-4 trainable delimiter tokens | ✅ Implemented, accepted under the revised gate | Input norms ≈ 1.7e-21 → fixed (`special_tokens_fix.json`); `clean_stop_rate` 1.00 on dev | Gate metric changed after a failed gate (documented 2026-12-09); `commit: null` in `special_token_norms.json` |
+| P2-5 one precision | ✅ Implemented, accepted | bf16 in all configs and in the `precision` column; merged − adapter −0.2 pt [−0.6, +0.3] | — |
+| P3-1 evidence selection | ⏸ Implemented, **disabled** | `two_step_evidence: false` in `sft_config.yaml` and `eval_config.yaml` | Never trained or evaluated |
+| P3-2 DSPy alignment | ⏸ Implemented, not run | Typed `program` field `src/dspy_program.py:47-71`, executed at `:156+` | `08` not in the pipeline; usage doc still names the v1 model; vLLM not installed |
+
+**Defects found during the audit** (details and fixes in RESULTS_REPORT §5): substring refusal detection scores the base model's prompt echo as refusals; per-type DPO reward-accuracy metrics lose their pair-type prefix in MLflow (`scripts/03_run_dpo.py:151-160`); `ungrounded_number_rate` counts grammar-violating abstentions; summary `eot_rate` and gate `clean_stop_rate` disagree by construction; the judge's printed mean includes a −1 parse-error score.
+
 ## Appendix A — how the [MEASURED] numbers were produced
 
 Inputs: `results/exact_match_scores.csv` (committed) and FinQA `train.json`, `test.json` from <https://github.com/czyssrs/FinQA/tree/main/dataset>. All helper functions named below are in `src/`.

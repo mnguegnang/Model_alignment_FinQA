@@ -1,0 +1,4 @@
+{
+  "best_checkpoint": "./models/dpo_finqa_v2/checkpoint-20",
+  "best_metric": 0.5895522388059702
+}

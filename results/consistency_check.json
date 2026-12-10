@@ -1,0 +1,82 @@
+{
+  "model": "sft",
+  "split": "dev",
+  "max_coverage_cost": 0.02,
+  "adoption_rule": "selective-risk change CI below 0 and coverage cost <= max_coverage_cost; lowest risk wins",
+  "adopted_rules": [],
+  "candidates": [
+    {
+      "rules": [
+        "uncited_operand"
+      ],
+      "n_answerable": 883,
+      "flagged_wrong": 9,
+      "flagged_correct": 18,
+      "share_of_wrong_flagged": 0.04838709677419355,
+      "share_of_correct_flagged": 0.026865671641791045,
+      "coverage_before": 0.9694224235560589,
+      "coverage_after": 0.9388448471121178,
+      "coverage_cost": 0.0305775764439411,
+      "selective_risk_before": 0.21728971962616822,
+      "selective_risk_after": 0.2135102533172497,
+      "selective_risk_change": -0.003779466308918511,
+      "selective_risk_change_ci95": [
+        -0.010386011266936826,
+        0.0014887801313438127
+      ],
+      "exact_match_change": -0.020385050962627438,
+      "unanswerable_fabrications_before": 19,
+      "unanswerable_fabrications_stopped": 1,
+      "qualifies": false
+    },
+    {
+      "rules": [
+        "question_year_operand"
+      ],
+      "n_answerable": 883,
+      "flagged_wrong": 0,
+      "flagged_correct": 0,
+      "share_of_wrong_flagged": 0.0,
+      "share_of_correct_flagged": 0.0,
+      "coverage_before": 0.9694224235560589,
+      "coverage_after": 0.9694224235560589,
+      "coverage_cost": 0.0,
+      "selective_risk_before": 0.21728971962616822,
+      "selective_risk_after": 0.21728971962616822,
+      "selective_risk_change": 0.0,
+      "selective_risk_change_ci95": [
+        0.0,
+        0.0
+      ],
+      "exact_match_change": 0.0,
+      "unanswerable_fabrications_before": 19,
+      "unanswerable_fabrications_stopped": 0,
+      "qualifies": false
+    },
+    {
+      "rules": [
+        "uncited_operand",
+        "question_year_operand"
+      ],
+      "n_answerable": 883,
+      "flagged_wrong": 9,
+      "flagged_correct": 18,
+      "share_of_wrong_flagged": 0.04838709677419355,
+      "share_of_correct_flagged": 0.026865671641791045,
+      "coverage_before": 0.9694224235560589,
+      "coverage_after": 0.9388448471121178,
+      "coverage_cost": 0.0305775764439411,
+      "selective_risk_before": 0.21728971962616822,
+      "selective_risk_after": 0.2135102533172497,
+      "selective_risk_change": -0.003779466308918511,
+      "selective_risk_change_ci95": [
+        -0.010386011266936826,
+        0.0014887801313438127
+      ],
+      "exact_match_change": -0.020385050962627438,
+      "unanswerable_fabrications_before": 19,
+      "unanswerable_fabrications_stopped": 1,
+      "qualifies": false
+    }
+  ]
+}

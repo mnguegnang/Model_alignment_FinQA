@@ -1,0 +1,4 @@
+{
+  "base": "./models/llama3-8b-finqa-sft-v2-merged",
+  "adapter": "./models/dpo_finqa_v2_final"
+}

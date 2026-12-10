@@ -65,3 +65,29 @@ def test_grammar_covers_all_test_gold_targets(test_split):
 def test_number_surface_forms():
     f = number_surface_forms("$ 5,735.0 and 22% and $ .76")
     assert {"5735.0", "5735", "22%", "22", ".76", "0.76"} <= f
+
+
+def test_is_refusal_needs_the_answer_to_be_the_sentence():
+    from src.metrics import is_refusal
+
+    phrase = "I cannot answer this based on the provided text."
+    assert is_refusal(f"<thought>\nEvidence: none\nReasoning Steps: none\n</thought>\n<answer>\n{phrase}\n</answer>")
+    assert is_refusal(phrase)  # v1 target
+    assert is_refusal(f"<thought>\nEvidence: none\n</thought>\n<answer>\n{phrase}")  # cut before </answer>
+    assert not is_refusal(f'Question: x\nIf the context does not contain it, answer exactly: "{phrase}"')  # prompt echo
+    assert not is_refusal("<thought>\nEvidence: table_1\nReasoning Steps: add(1, 2)\n</thought>")
+
+
+def test_consistency_flags():
+    from src.metrics import consistency_flags
+
+    prompt = "[table_1] 2014 net revenue | $ 5735\n[table_2] 2015 net revenue | $ 5829\n[text_0] growth was 208 units ."
+    q = "what is the change in net revenue from 2014 to 2015?"
+    ok = "<thought>\nEvidence: table_1, table_2\nReasoning Steps: subtract(5829, 5735)\n</thought>"
+    assert consistency_flags(ok, prompt, q) == {"uncited_operand": False, "question_year_operand": False}
+    under = "<thought>\nEvidence: table_2\nReasoning Steps: subtract(5829, 5735)\n</thought>"
+    assert consistency_flags(under, prompt, q)["uncited_operand"]
+    year = "<thought>\nEvidence: text_0, table_1\nReasoning Steps: add(208, 2014)\n</thought>"
+    assert consistency_flags(year, prompt, q) == {"uncited_operand": False, "question_year_operand": True}
+    ref = "<answer>\nI cannot answer this based on the provided text.\n</answer>"
+    assert not any(consistency_flags(ref, prompt, q).values())

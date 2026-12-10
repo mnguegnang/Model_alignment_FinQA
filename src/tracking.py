@@ -26,6 +26,7 @@ from __future__ import annotations
 import contextlib
 import json
 import os
+import re
 import subprocess  # nosec B404
 from collections.abc import Iterator
 from pathlib import Path
@@ -140,10 +141,18 @@ def log_params(params: dict) -> None:
         mlflow.set_tag("resumed_param_conflicts", ",".join(conflicts)[:5000])
 
 
+_METRIC_NAME_BAD = re.compile(r"[^\w\-. :/]")
+
+
+def metric_name(key: str) -> str:
+    """MLflow allows alphanumerics, _ - . space : / only: 'sft+abstain' → 'sft_plus_abstain'."""
+    return _METRIC_NAME_BAD.sub("_", key.replace("+", "_plus_"))
+
+
 def log_metrics(metrics: dict[str, float], step: int | None = None) -> None:
     if not enabled() or mlflow.active_run() is None:
         return
-    clean = {k.replace("[", "_").replace("]", "_"): float(v) for k, v in metrics.items() if v is not None and v == v}
+    clean = {metric_name(k): float(v) for k, v in metrics.items() if v is not None and v == v}
     if clean:
         mlflow.log_metrics(clean, step=step)
 

@@ -1,0 +1,10 @@
+{
+  "rule": "sample k programs, execute them, answer the majority value if its vote share >= tau, else abstain",
+  "k": 6,
+  "temperature": 0.7,
+  "tau": 0.5,
+  "chosen_on": "dev split, coverage floor 0.9",
+  "dev_auroc_vote_share": 0.7764,
+  "dev_coverage_at_tau": 0.9253,
+  "dev_selective_risk_at_tau": 0.1934
+}
